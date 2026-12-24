@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#000000" />
+    <script>
+      const openingParams = new URLSearchParams(location.search)
+      if (location.pathname === '/' && openingParams.get('ui') !== '0' &&
+          !openingParams.has('story') && !['inspect', 'back', 'spine'].includes(openingParams.get('view'))) {
+        document.documentElement.dataset.opening = ''
+        if (openingParams.get('theme') === 'light') document.documentElement.dataset.theme = 'light'
+      }
+    </script>
+    <style>
+      html:not([data-opening]) .opening-status { display: none }
+      /* Size the loading canvas before WebKit transfers its first frame to the worker. */
+      .cd-loader { position: fixed; inset: 0 }
+      .cd-loader-wire {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: max(40px, min(42vw, 42dvh));
+        height: 100%;
+        z-index: 1;
+        pointer-events: none;
+      }
+    </style>
+
+    <title>DISC™ · 本地音乐</title>
+    <meta name="author" content="Original 3D archive by Yi Xiang · local player adaptation">
+    <meta name="robots" content="noindex,nofollow">
+    <link id="site-favicon" rel="icon" type="image/svg+xml" href="/favicon-dark.svg">
+    <link rel="preload" href="/models/cd-jewel-case.glb" as="fetch" crossorigin fetchpriority="low">
+    <link rel="preload" href="/models/cd-disc.glb" as="fetch" crossorigin fetchpriority="low">
+    <link rel="stylesheet" href="/_resources/6db122e18bee35352e3dc09c894ea57818119458f7622731071de8a7d5b61d68.css">
+    <link rel="stylesheet" href="/_resources/3b53d6d7ec1ee3168e94f64648b9dcc936e6ea632120e859df8306ac567a6a42.css">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-three-D3gZV0S1.js">
+    <link rel="stylesheet" href="/assets/index-WgUqvmAD.css">
+    <link rel="stylesheet" href="/assets/music.css?v=intro2">
+    <script type="module" src="/assets/archive.js?v=intro2"></script>
+  </head>
+  <body>
+    <div id="root"><div class="opening-status cd-loader" role="status"><div class="cd-loader-bottom cd-loader-message"><span class="active">正在读取本地音乐</span></div></div></div>
+    <noscript>启用 JavaScript 后播放音乐。</noscript>
+  </body>
+</html>

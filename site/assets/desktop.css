@@ -1,0 +1,48 @@
+/* Share the page's top row and theme. Only the desktop preload loads this sheet. */
+.disc-desktop{
+  --stage-topbar-inset:var(--grid-margin);
+  --window-button:34px;
+  --window-gap:3px;
+  --window-tools:calc(5 * var(--window-button) + 4 * var(--window-gap) + 23px);
+}
+#disc-controls{
+  position:fixed;z-index:210;top:var(--stage-topbar-inset);right:var(--grid-margin);
+  height:var(--control-height);display:flex;align-items:center;gap:var(--window-gap);
+  color:var(--ds-ink-secondary);-webkit-app-region:no-drag;user-select:none
+}
+#disc-controls::before{content:"";width:1px;height:15px;background:var(--ds-rule-strong);margin:0 8px 0 0}
+#disc-controls button{
+  flex:none;display:grid;place-items:center;border:none;background:none;color:inherit;
+  width:var(--window-button);height:var(--window-button);padding:0;border-radius:50%;
+  transition:background-color .15s,color .15s;cursor:pointer;-webkit-app-region:no-drag
+}
+#disc-controls svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#disc-controls button:hover{background:var(--ds-seg-track);color:var(--ds-ink)}
+#disc-controls button:active{background:var(--ds-seg-thumb)}
+#disc-controls [data-action=close]:hover{background:#d63742;color:white}
+#disc-controls button:focus-visible{outline:1px solid var(--ds-ink);outline-offset:-1px}
+.disc-desktop .stage-topbar{display:flex;gap:0;align-items:center;justify-content:space-between}
+.disc-desktop .stage-topbar-right{margin-right:var(--window-tools);width:max-content;order:2}
+.disc-desktop .stage-shell:not(.detail-open) .stage-topbar::after{
+  content:"";position:absolute;inset:0 0 auto;z-index:-1;height:106px;pointer-events:none;
+  background:linear-gradient(var(--ds-bg),color-mix(in srgb,var(--ds-bg) 74%,transparent) 38%,transparent)
+}
+.disc-desktop .stage-topbar-left,.disc-desktop .stage-topbar-right,
+.disc-desktop :is(button,a,input,select,textarea,dialog,.music-detail-actions,.tag-editor){-webkit-app-region:no-drag}
+#disc-drag{
+  position:fixed;top:6px;left:7px;right:calc(var(--window-tools) + var(--grid-margin));z-index:42;
+  height:calc(var(--stage-topbar-inset) + var(--control-height));-webkit-app-region:drag;pointer-events:none
+}
+.disc-fullscreen #disc-drag,html:has(dialog[open]) #disc-drag{display:none}
+.disc-fullscreen #disc-controls [data-action=maximize]{display:none}
+.disc-fullscreen{--window-tools:calc(4 * var(--window-button) + 3 * var(--window-gap) + 23px)}
+.disc-desktop .stage-shell:not(.detail-open) .music-now{max-width:clamp(80px,calc(100vw - 867px),26vw)}
+@media(max-width:1120px){
+  .disc-desktop{--window-gap:1px;--window-button:32px}
+  .disc-desktop .stage-h-list,.disc-desktop .stage-topbar-left{gap:12px}
+  .disc-desktop .music-now{max-width:clamp(85px,calc(100vw - 740px),205px)}
+}
+@media(max-width:980px){
+  .disc-desktop .music-folder span,.disc-desktop .music-search-button span,.disc-desktop .music-tag-button span{display:none}
+  .disc-desktop .music-folder,.disc-desktop .music-search-button,.disc-desktop .music-tag-button{width:24px;justify-content:center}
+}

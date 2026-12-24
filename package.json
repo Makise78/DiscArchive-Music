@@ -1,0 +1,81 @@
+{
+  "name": "discarchive-music",
+  "productName": "DiscArchive Music",
+  "version": "1.5.0",
+  "type": "module",
+  "private": true,
+  "description": "DiscArchive Music · 本地音乐播放器",
+  "author": "DiscArchive Music",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "icon": "node desktop/icon.cjs",
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "dist": "npm run icon && electron-builder --win --x64 --publish never"
+  },
+  "dependencies": {
+    "koffi": "3.5.1"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "local.discarchive.music",
+    "asar": true,
+    "npmRebuild": false,
+    "files": [
+      "desktop/main.cjs",
+      "desktop/preload.cjs",
+      "desktop/disc.ico",
+      "desktop/controls/*.png",
+      "site/**/*",
+      "library-settings.cjs",
+      "metadata.cjs",
+      "player.cjs",
+      "online-lyrics.cjs",
+      "tag-editor.cjs"
+    ],
+    "extraResources": [
+      {
+        "from": "tagger",
+        "to": "tagger",
+        "filter": [
+          "DiscTags.exe",
+          "*.txt",
+          "tags.py",
+          "README.md"
+        ]
+      }
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "icon": "desktop/disc.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "DiscArchive-Music-${version}-Setup-${arch}.${ext}",
+      "language": "2052",
+      "installerLanguages": [
+        "zh_CN",
+        "en_US"
+      ]
+    },
+    "portable": {
+      "artifactName": "DiscArchive-Music-${version}-Portable-${arch}.${ext}"
+    }
+  }
+}

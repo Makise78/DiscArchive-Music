@@ -1,0 +1,48 @@
+/* Switzer */
+@font-face {
+  font-family: 'Switzer';
+  src: url('/_resources/9a2d8a3ead8e46adf8d95b5c604bd596e988f96f8029e7b56eedc44ceae53e67.woff2') format('woff2'),
+       url('/_resources/30f508d8f046e45830d43bd2d5435b844c7f6c162ff7b381f425bee4841249bf.woff') format('woff'),
+       url('/_resources/bc35b564e3a2df271f8cea18f4c3b60d249e4f7c844cdc336910918a83e79f9f.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Switzer';
+  src: url('/_resources/008de4ce00269eef14e69be3e0fb986c23848c557043930fc7396d02d232e5f9.woff2') format('woff2'),
+       url('/_resources/a4a97be52a584b5b8fbfda41ff2a6dfcf28e7f6f2262f04997349eb1bd18b892.woff') format('woff'),
+       url('/_resources/3c1d9c1d967a61306af074eb20faf7bf5cceeebb0a47cb561184996b3aeafcc8.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Switzer';
+  src: url('/_resources/c33b4153fd1bafb67944fb3ed56d8244d0c3587ffac3fc113324b5c3a7fc3457.woff2') format('woff2'),
+       url('/_resources/45e8c31fb26458a3c32a7b7ef3e16666eeb36b29058f98550bcc73f40399d132.woff') format('woff'),
+       url('/_resources/79d7c0b0914110df0e63fb253f69d703100963aada8b208e38966f74ea29404b.ttf') format('truetype');
+  font-weight: 600;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Switzer';
+  src: url('/_resources/6e1c83f6bbf40d1604fbbca6b277b58910aa73fbe155ceb72d3c4491067fa09d.woff2') format('woff2'),
+       url('/_resources/f86024bfcfdf391fa3ab72d9b9c08c4053e6b0f3687efbe1efcf4665f5e0386d.woff') format('woff'),
+       url('/_resources/9f1ba1bae0a9441985eb18b12ac6dbc5c151aad6895c9e34feb6f2261f7e14ed.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Switzer';
+  src: url('/_resources/973d8e5502fa0594875ca7898c8918a05e37af8e1fb74cca8bb104124f0e51b1.woff2') format('woff2'),
+       url('/_resources/af0d0367e0e154587be680e2e507d1cbcfbe7f7846d2491bbd8eee548238d8c9.woff') format('woff'),
+       url('/_resources/62550d57f95c165d97b89d57bcf5eccb45103ce53a66dfe14de331088c00c335.ttf') format('truetype');
+  font-weight: 900;
+  font-display: swap;
+  font-style: normal;
+}
+
+
