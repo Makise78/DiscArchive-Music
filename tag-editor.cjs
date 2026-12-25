@@ -12,6 +12,10 @@ const unchanged=(a,b)=>a.isFile()&&a.dev===b.dev&&a.ino===b.ino&&a.size===b.size
 class TagError extends Error{
   constructor(status,message){super(message);this.status=status}
 }
+function tagMessage(err){
+  const messages={ENOENT:'找不到歌曲，请刷新曲库。',ENOSPC:'没有足够空间创建工作副本和备份。',EBUSY:'歌曲被其他程序占用，请稍后再试。',EACCES:'没有文件读写权限。',EPERM:'文件正被占用或不可写。'};
+  return err instanceof TagError?err.message:messages[err.code]||'无法处理标签，请检查文件和备份目录。'
+}
 
 function invoke(job){
   return new Promise((resolve,reject)=>{
@@ -93,10 +97,10 @@ async function prune(base){
     await fs.rmdir(dir)
   }
 }
-async function saveTags(entry,root,options,base){
+const backupName=()=>new Date().toISOString().replace(/\D/g,'')+'-'+randomUUID().slice(0,8);
+async function writeTags(entry,root,patch,dir){
   const {file}=entry,ext=path.extname(file).toLowerCase();
   if(ext==='.aac')throw new TagError(422,'AAC 裸流不支持写入标签。');
-  const patch=changes(options||{});
   await check(entry,root,true);
   const id=randomUUID(),tmp=path.join(path.dirname(file),'.disc-'+id+'.tmp');
   // Keep the original intact until the work copy has been saved and reopened successfully.
@@ -105,17 +109,58 @@ async function saveTags(entry,root,options,base){
     const result=await invoke({file:tmp,ext,...patch});
     if(!result.verified)throw new TagError(422,'无法验证标签，原文件未替换。');
     await check(entry,root,true);
-    const name=new Date().toISOString().replace(/\D/g,'')+'-'+id.slice(0,8);
-    const dir=path.join(base,name);
-    await fs.mkdir(base,{recursive:true});
     await fs.mkdir(dir);
     const backup=path.join(dir,path.basename(file)+'.bak');
     await fs.copyFile(file,backup,fs.constants.COPYFILE_EXCL);
     if((await fs.stat(backup)).size!==entry.stat.size)throw new TagError(500,'备份失败，已取消保存。');
     await check(entry,root,true);
     await fs.rename(tmp,file);
-    await prune(base).catch(()=>{});
     return backup
   }finally{await fs.unlink(tmp).catch(()=>{})}
 }
-module.exports={readTags,saveTags,TagError,bodyLimit};
+async function saveTags(entry,root,options,base){
+  const patch=changes(options||{});
+  await fs.mkdir(base,{recursive:true});
+  const backup=await writeTags(entry,root,patch,path.join(base,backupName()));
+  await prune(base).catch(()=>{});
+  return backup
+}
+
+// Validate the shared patch once. Keep per-recording fields out of a batch, even for API callers.
+const shared=new Set(['artist','album','albumartist','genre','date','composer']);
+async function saveBatch(options,lookup,base,progress){
+  const {tracks}=options||{};
+  if(!Array.isArray(tracks)||!tracks.length)throw new TagError(400,'请选择歌曲。');
+  const patch=changes(options);
+  if(Object.entries(patch.fields).some(([k,v])=>!shared.has(k)||!v.trim())||patch.cover?.action==='clear')
+    throw new TagError(400,'批量修改仅支持填写公共标签或替换封面。');
+  const seen=new Set();
+  const jobs=tracks.map((item,i)=>{
+    const {id,slotKey}=item||{};
+    if(typeof id!=='string'||typeof slotKey!=='string'||!/^m-[a-f0-9]{24}$/.test(id)||!/^[a-f0-9]{24}$/.test(slotKey)||seen.has(id))
+      throw new TagError(400,'歌曲列表无效或包含重复项。');
+    seen.add(id);
+    const entry=lookup(id);
+    return {id,entry:entry?.song.slotKey===slotKey?entry:null,number:String(i+1).padStart(4,'0')}
+  });
+  // Do not subject one batch to the ten individual-save limit. Numbered folders
+  // and a local manifest keep duplicate filenames from different roots distinct.
+  const backup=path.join(base,'batch-'+backupName());
+  await fs.mkdir(base,{recursive:true});
+  await fs.mkdir(backup);
+  const paths=Object.fromEntries(jobs.filter(j=>j.entry).map(j=>[j.number,j.entry.file]));
+  await fs.writeFile(path.join(backup,'manifest.json'),JSON.stringify(paths,null,2),{flag:'wx'});
+  const edited=new Set(),results=[];
+  progress.total=jobs.length;
+  for(const {id,entry,number} of jobs){
+    try{
+      if(!entry)throw new TagError(409,'歌曲已变更，请重新选择。');
+      await writeTags(entry,entry.root,patch,path.join(backup,number));
+      edited.add(entry);
+      results.push({id})
+    }catch(err){results.push({id,error:tagMessage(err)})}
+    progress.done=results.length
+  }
+  return {edited,results,backup}
+}
+module.exports={readTags,saveTags,saveBatch,tagMessage,TagError,bodyLimit};

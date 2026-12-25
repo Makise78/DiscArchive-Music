@@ -31,7 +31,10 @@ async function fixture(t){
   const url=song=>new URL(song.audio.replace('/listen/','/api/tags/'),address);
   const send=(song,fields,cover)=>fetch(url(song),{method:'POST',
     headers:{'Content-Type':'application/json',Origin:new URL(address).origin},body:JSON.stringify({fields,cover})});
-  return {url,send,address,file,dir,track:data.tracks[0],tmp,scan}
+  const batch=(songs,fields,cover)=>fetch(address+'api/tags/batch',{method:'POST',
+    headers:{'Content-Type':'application/json',Origin:new URL(address).origin},
+    body:JSON.stringify({tracks:songs.map(({id,slotKey})=>({id,slotKey})),fields,cover})});
+  return {url,send,batch,address,file,dir,track:data.tracks[0],tmp,scan}
 }
 test('library reads, tag saves and startup keep the last manual scan',async t=>{
   const {dir,address,track,send,tmp,scan}=await fixture(t);
@@ -171,4 +174,58 @@ test('reject invalid edits and external changes without touching the source',asy
   assert.equal((await send(track,{artist:'过期'})).status,409);
   assert.deepEqual(await fs.readdir(dir),['样本.wav']);
   assert.deepEqual(await fs.readFile(file),Buffer.concat([silentWav(),Buffer.from('changed')]))
+});
+test('batch checks the complete selection and shared fields before writing',async t=>{
+  const {batch,track,file,address}=await fixture(t);
+  for(const [songs,fields,cover] of [
+    [[],{artist:'x'}],[[track,track],{artist:'x'}],[[track,{}],{artist:'x'}],
+    [[track],{title:'x'}],[[track],{artist:' '}],[[track],{lyrics:'x'}],[[track],{track:'3'}],
+    [[track],{},{action:'clear'}],[[track],{}]
+  ])assert.equal((await batch(songs,fields,cover)).status,400);
+  assert.equal((await fetch(address+'api/tags/batch',{method:'POST',body:'{}'})).status,403);
+  assert.deepEqual(await fs.readFile(file),silentWav())
+});
+test('batch preserves distinct tags and backups, reports stale files and only refreshes successes',async t=>{
+  const {batch,dir,file,send,track,url,address}=await fixture(t);
+  const fields={title:'独立标题',lyrics:'测试文本',track:'4',genre:'保留'};
+  await send(track,fields);
+  const original=await fs.readFile(file);
+  const nested=path.join(dir,'第二张');
+  await fs.mkdir(nested);
+  const copy=path.join(nested,path.basename(file)),changed=path.join(dir,'已变更.wav');
+  await fs.writeFile(copy,silentWav());await fs.writeFile(changed,silentWav());
+  await fs.writeFile(path.join(dir,'未选中.wav'),silentWav());
+  const {tracks}=await fetch(address+'api/library/settings',{method:'POST',
+    headers:{'Content-Type':'application/json',Origin:new URL(address).origin},
+    body:JSON.stringify({folders:[dir],recursive:true})}).then(r=>r.json());
+  const first=tracks.find(s=>s.id===track.id),second=tracks.find(s=>s.directory===nested);
+  const other=tracks.find(s=>s.fileName==='未选中.wav'),stale=tracks.find(s=>s.fileName==='已变更.wav');
+  await fs.appendFile(changed,'changed');
+  await fs.writeFile(path.join(dir,'未扫描.wav'),silentWav());
+  const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+  const shared={artist:'同一位',album:'同一张'};
+  const {library,results,backup}=await batch([first,stale,second],shared,{action:'replace',data:png,width:1,height:1}).then(r=>r.json());
+  assert.equal(library.tracks.length,4);
+  assert.deepEqual(results.map(r=>!!r.error),[false,true,false]);
+  assert.match(results[1].error,/文件已变化/);
+  assert.deepEqual(JSON.parse(await fs.readFile(path.join(backup,'manifest.json'),'utf8')),{'0001':file,'0002':changed,'0003':copy});
+  assert.deepEqual(await fs.readFile(path.join(backup,'0001','样本.wav.bak')),original);
+  assert.deepEqual(await fs.readFile(path.join(backup,'0003','样本.wav.bak')),silentWav());
+  assert.deepEqual(await fs.readFile(changed),Buffer.concat([silentWav(),Buffer.from('changed')]));
+  const updated=s=>library.tracks.find(t=>t.id===s.id);
+  for(const item of [stale,other])assert.deepEqual(updated(item),item);
+  for(const item of [first,second]){
+    const next=updated(item);
+    assert.notEqual(next.slotKey,item.slotKey);
+    const actual=await fetch(url(next)).then(r=>r.json());
+    for(const [key,v] of Object.entries(shared))assert.equal(actual.fields[key],v);
+    for(const [key,v] of Object.entries(fields))assert.equal(actual.fields[key]||'',item===first?v:'');
+    assert.equal(actual.pictures,1);
+    const image=await fetch(address+'index-covers/'+next.coverId+'.webp');
+    assert.equal(Buffer.from(await image.arrayBuffer()).toString('base64'),png)
+  }
+  const retry=await batch([first],{album:'过期'}).then(r=>r.json());
+  assert.match(retry.results[0].error,/已变更/);
+  assert.equal(retry.library.revision,library.revision);
+  assert.equal(await fetch(address+'api/tags/progress').then(r=>r.json()),null)
 });

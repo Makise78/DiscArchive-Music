@@ -3,7 +3,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),http=require('nod
 const {createHash}=require('node:crypto'),{pipeline}=require('node:stream/promises');
 const {spawn}=require('node:child_process');
 const {parse,types,sniff,lyricLimit}=require('./metadata.cjs');
-const {readTags,saveTags,TagError,bodyLimit}=require('./tag-editor.cjs');
+const {readTags,saveTags,saveBatch,tagMessage,TagError,bodyLimit}=require('./tag-editor.cjs');
 const {findLyrics}=require('./online-lyrics.cjs');
 const {settingsFile,readSettings,saveSettings,folderList,pathKey,pickFolder}=require('./library-settings.cjs');
 const root=path.resolve(__dirname,'site');
@@ -70,7 +70,7 @@ function library(input,recursive=false){
     const visited=new Set(),unavailable=[],images=new Map(),entries=[];
     let skipped=0;
     if(edited){
-      // An in-app tag edit refreshes just that recording, never discover other songs.
+      // Refresh only the edited recordings, without discovering new files.
       for(const old of files.values())entries.push({file:old.file,root:old.root,folder:old.song.folder,old});
       unavailable.push(...manifest.unavailable);skipped=manifest.skipped
     }else for(const folder of folders){
@@ -99,7 +99,7 @@ function library(input,recursive=false){
     }
     const next=new Map(),pictures=new Map();
     for(const entry of entries){
-      if(edited&&entry.old!==edited){
+      if(edited&&!edited.has(entry.old)){
         const {song}=entry.old;next.set(song.id,entry.old);pictures.set(song.coverId,covers.get(song.coverId));continue
       }
       const {file}=entry;
@@ -141,6 +141,7 @@ function slice(header,size){
 }
 function createPlayer(dir,{configFile=settingsFile,chooseFolder=pickFolder,lookup=findLyrics}={}){
   let db=library(dir||defaultMusic),changing=false,savingTags=false,activeDirectory=null;
+  let batchProgress=null;
   const backupDir=path.join(path.dirname(configFile),'tag-backups');
   const indexFile=path.join(path.dirname(configFile),path.parse(configFile).name+'-index.json');
   const modeFile=path.join(path.dirname(configFile),path.parse(configFile).name+'-playback.json');
@@ -197,12 +198,14 @@ function createPlayer(dir,{configFile=settingsFile,chooseFolder=pickFolder,looku
         target();
         return json(200,{...result,backupDir})
       }
-      if(tag||p==='/api/playback'||p==='/api/library/browse'||p==='/api/library/settings'||p==='/api/library/selection'||p==='/api/library/scan'){
+      if(p==='/api/tags/progress'&&req.method==='GET')return json(200,batchProgress);
+      const batch=p==='/api/tags/batch';
+      if(tag||batch||p==='/api/playback'||p==='/api/library/browse'||p==='/api/library/settings'||p==='/api/library/selection'||p==='/api/library/scan'){
         if(req.method!=='POST')return send(405);
         if(req.headers.origin!=='http://'+req.headers.host||req.headers['content-type']?.split(';')[0]!=='application/json')return send(403);
         const busy=()=>json(409,{error:'曲库正在更新，请稍后再试。'});
         if(changing)return busy();
-        const chunks=[],limit=tag?bodyLimit:32768;
+        const chunks=[],limit=tag||batch?bodyLimit:32768;
         let length=0;
         for await(const chunk of req){
           length+=chunk.length;
@@ -220,11 +223,21 @@ function createPlayer(dir,{configFile=settingsFile,chooseFolder=pickFolder,looku
             playMode=options.mode;
             return json(200,{playMode})
           }
+          if(batch){
+            savingTags=true;
+            batchProgress={done:0,total:0};
+            const {edited,results,backup}=await saveBatch(options,db.track,backupDir,batchProgress);
+            if(edited.size){
+              await db.refresh(edited);
+              await saveIndex()
+            }
+            return json(200,{library:db.current(),results,backup})
+          }
           if(tag){
             savingTags=true;
             const entry=target();
             const backup=await saveTags(entry,entry.root,options,backupDir);
-            const library=await db.refresh(entry);
+            const library=await db.refresh(new Set([entry]));
             await saveIndex();
             return json(200,{library,backup})
           }
@@ -266,7 +279,7 @@ function createPlayer(dir,{configFile=settingsFile,chooseFolder=pickFolder,looku
           db=next;activeDirectory=preferred;
           await saveIndex();
           return json(200,{...data,activeDirectory})
-        }finally{savingTags=false;changing=false}
+        }finally{savingTags=false;changing=false;batchProgress=null}
       }
       if(!['GET','HEAD'].includes(req.method))return send(405);
       if(p==='/api/library'){
@@ -353,8 +366,7 @@ function createPlayer(dir,{configFile=settingsFile,chooseFolder=pickFolder,looku
     }catch(err){
       if(res.headersSent){if(!res.destroyed)res.destroy();return}
       if(req.url.startsWith('/api/tags/')){
-        const msg={ENOENT:'找不到歌曲，请刷新曲库。',ENOSPC:'没有足够空间创建工作副本和备份。',EBUSY:'歌曲被其他程序占用，请稍后再试。',EACCES:'没有文件读写权限。',EPERM:'文件正被占用或不可写。'};
-        return send(err.status||500,JSON.stringify({error:err instanceof TagError?err.message:msg[err.code]||'无法处理标签，请检查文件和备份目录。'}),'application/json; charset=utf-8')
+        return send(err.status||500,JSON.stringify({error:tagMessage(err)}),'application/json; charset=utf-8')
       }
       send(err.code==='ENOENT'?404:500)
     }

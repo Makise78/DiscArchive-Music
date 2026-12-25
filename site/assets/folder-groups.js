@@ -37,6 +37,18 @@ export function chooserRows(roots,toggled,searching=false){
   return rows
 }
 
+// A search builds a filtered tree. Selecting a collapsed branch should include
+// all its matching files, including those beyond the picker's visible page.
+export function folderSongIds(node){
+  const ids=[];
+  function visit(branch){
+    for(const song of branch.group?.songs||[])ids.push(song.id);
+    for(const child of branch.children.values())visit(child)
+  }
+  visit(node);
+  return ids
+}
+
 // Each recording belongs only to the directory that actually contains it.
 export function groupFolders(tracks){
   const groups=new Map(),roots=new Map(),names=new Map();

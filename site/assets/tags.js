@@ -1,6 +1,7 @@
 import {decode} from './lyrics.js';
 import {createCropEditor} from './crop.js';
-import {chooserRows,folderTree,groupFolders} from './folder-groups.js';
+import {chooserRows,folderTree,groupFolders,folderSongIds} from './folder-groups.js';
+import {createBatchEditor} from './tags-batch.js';
 
 const tabs=['基本信息','更多标签','内嵌歌词'];
 const groups=[
@@ -35,8 +36,10 @@ async function picture(file){
   if(url.length>10*1024*1024*4/3+32)throw Error('转换后的封面超过 10 MB。');
   return {action:'replace',width,height,url}
 }
+const imagePatch=cover=>cover?.url?{action:'replace',width:cover.width,height:cover.height,data:cover.url.split(',')[1]}:cover;
 async function request(song,options){
-  const response=await fetch(song.audio.replace('/listen/','/api/tags/'),{cache:'no-store',...options});
+  const url=song?song.audio.replace('/listen/','/api/tags/'):'/api/tags/batch';
+  const response=await fetch(url,{cache:'no-store',...options});
   if([404,405].includes(response.status))throw Error('请重新启动 Offline.cmd 后再编辑标签。');
   const data=await response.json();
   if(!response.ok)throw Error(data.error||'无法处理标签。');
@@ -48,7 +51,7 @@ export function createTagEditor(React,icon,commit,useMatches){
   const {createElement:h,useState,useRef,useLayoutEffect,useEffect}=React;
   const CropEditor=createCropEditor(React);
 
-  function SongChooser({songs,current,choose}){
+  function SongChooser({songs,current,choose,selection,onSelection}){
     const [query,setQuery]=useState(''),[limit,setLimit]=useState(60);
     const [expanded,setExpanded]=useState(()=>new Set()),[collapsed,setCollapsed]=useState(()=>new Set());
     const input=useRef(null),rows=useRef(null),matches=useMatches(songs,query);
@@ -64,25 +67,37 @@ export function createTagEditor(React,icon,commit,useMatches){
       if(!next.delete(path))next.add(path);
       (searching?setCollapsed:setExpanded)(next)
     }
+    function mark(ids,checked){
+      const next=new Set(selection);
+      for(const id of ids)checked?next.add(id):next.delete(id);
+      onSelection(next)
+    }
+    function pick(song){
+      if(selection)mark([song.id],!selection.has(song.id));
+      else choose(song)
+    }
     function navigate(e){
       if(e.nativeEvent.isComposing||e.keyCode===229)return;
-      const start=e.target===input.current,row=e.target.closest('button');
+      const start=e.target===input.current,row=e.target.closest('[data-index]');
+      if(!start&&!row)return;
+      const focus=i=>rows.current.querySelector('[data-index="'+i+'"]')?.focus();
       const item=row&&items[Number(row.dataset.index)];
       if(e.key==='Enter'&&start){
         e.preventDefault();
         const first=searching&&items.find(item=>item.song);
-        if(first)choose(first.song);else rows.current.querySelector('button')?.focus()
+        if(first)pick(first.song);else focus(0)
       }else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
         e.preventDefault();
-        if(e.key==='ArrowDown')(start?rows.current.querySelector('button'):row?.nextElementSibling)?.focus();
-        else if(!start)(row?.previousElementSibling||input.current).focus()
+        const index=start?-1:Number(row.dataset.index);
+        if(e.key==='ArrowDown')focus(index+1);
+        else if(index>0)focus(index-1);else input.current.focus()
       }else if(item&&e.key==='ArrowLeft'){
         e.preventDefault();
         if(item.open)toggle(item.node.path);
-        else (rows.current.children[item.parent]||input.current).focus()
+        else if(item.parent>=0)focus(item.parent);else input.current.focus()
       }else if(item?.node&&e.key==='ArrowRight'){
         e.preventDefault();
-        if(item.open)row.nextElementSibling?.focus();else toggle(item.node.path)
+        if(item.open)focus(Number(row.dataset.index)+1);else toggle(item.node.path)
       }else if(e.key==='Escape'&&query){
         e.preventDefault();search('');input.current.focus()
       }
@@ -98,54 +113,77 @@ export function createTagEditor(React,icon,commit,useMatches){
           icon('chevron',15),icon('folder',18),h('span',null,h('strong',null,name),
             depth===0&&h('small',null,shortPath)),h('small',null,total+' 首'))
       }
-      const file=song.fileName||song.title,selected=current.id===song.id;
+      const file=song.fileName||song.title,selected=selection?selection.has(song.id):current.id===song.id;
       const details=[song.title!==file.replace(/\.[^.]+$/,'')&&song.title,song.artist,song.album].filter(Boolean).join(' · ');
-      return h('button',{...props,key:song.id,className:'tag-file',onClick:()=>choose(song),
+      return h('button',{...props,key:song.id,className:'tag-file',onClick:()=>pick(song),
         title:[song.directory,file,details].join('\n'),'aria-current':selected?'true':undefined},
         h('img',{alt:'',loading:'lazy',src:'/index-covers/'+song.coverId+'.webp'}),
         h('span',null,h('strong',null,file),h('small',null,details)),
-        h('small',null,selected?'编辑中':song.format,h('br'),song.catalogNo))
+        h('small',null,selected&&!selection?'编辑中':song.format,h('br'),song.catalogNo))
+    }
+    function multiRow(item,index){
+      const {node,song}=item,ids=node?folderSongIds(node):[song.id];
+      const count=ids.reduce((n,id)=>n+Number(selection.has(id)),0);
+      const mixed=count>0&&count<ids.length;
+      return h('div',{className:'tag-multi-row',key:node?.path||song.id},
+        h('input',{type:'checkbox',checked:count===ids.length,ref:el=>{if(el)el.indeterminate=mixed},
+          'aria-label':'选择'+(node?'文件夹 '+node.name:'文件 '+song.fileName),title:node?.path||song.directory,
+          onChange:e=>mark(ids,e.target.checked)}),renderRow(item,index))
     }
     return h('div',{className:'tag-chooser',onKeyDown:navigate},
       h('div',{className:'tag-search'},icon('search',18),
         h('input',{ref:input,type:'search',value:query,autoComplete:'off',spellCheck:false,
           placeholder:'搜索文件夹、文件名、歌名、歌手或专辑','aria-label':'搜索要编辑的歌曲',onChange:e=>search(e.target.value)}),
         h('small',{role:'status'},matches.length+' 首')),
+      selection&&h('div',{className:'tag-multi-tools'},
+        h('span',{role:'status'},'已选 '+selection.size+' 首'),
+        h('button',{type:'button',disabled:!matches.length,onClick:()=>mark(matches.map(r=>r.song.id),true)},searching?'全选搜索结果':'全选'),
+        h('button',{type:'button',disabled:!selection.size,onClick:()=>onSelection(new Set())},'清空选择')),
       h('div',{ref:rows,className:'tag-choices',role:'group','aria-label':'按文件夹选择歌曲',onScroll:e=>{
         const el=e.currentTarget;
         if(limit<items.length&&el.scrollHeight-el.scrollTop-el.clientHeight<240)setLimit(limit+60)
       }},
         !matches.length&&h('p',{className:'tag-loading'},'没有找到匹配的歌曲'),
-        items.slice(0,limit).map(renderRow)))
+        items.slice(0,limit).map(selection?multiRow:renderRow)))
   }
 
-  return function TagEditor({song,songs,selectSong,close}){
-    const dialog=useRef(null),picker=useRef(null),importer=useRef(null),body=useRef(null);
-    const [data,setData]=useState(null),[fields,setFields]=useState({}),[tab,setTab]=useState(0);
-    const [cover,setCover]=useState(null),[busy,setBusy]=useState(''),[error,setError]=useState('');
-    const [discard,setDiscard]=useState(false),[showPath,setShowPath]=useState(false);
-    const [choosing,setChoosing]=useState(false);
-    const [crop,setCrop]=useState(null);
-    const next=discard&&discard!==true?discard:null;
+  function useDialog(dirty){
+    const dialog=useRef(null);
     useLayoutEffect(()=>{
       const el=dialog.current;el.showModal();
       return ()=>el.close()
     },[]);
     useEffect(()=>{
+      if(!dirty||!document.documentElement.classList.contains('disc-desktop'))return;
+      function warn(e){e.preventDefault();e.returnValue=true}
+      window.addEventListener('beforeunload',warn);
+      return ()=>window.removeEventListener('beforeunload',warn)
+    },[dirty]);
+    return dialog
+  }
+  const batchTarget={title:'批量修改'};
+  function SingleEditor({song,songs,selectSong,close,openBatch}){
+    const picker=useRef(null),importer=useRef(null),body=useRef(null);
+    const [data,setData]=useState(null),[fields,setFields]=useState({}),[tab,setTab]=useState(0);
+    const [cover,setCover]=useState(null),[busy,setBusy]=useState(''),[error,setError]=useState('');
+    const [discard,setDiscard]=useState(false),[showPath,setShowPath]=useState(false);
+    const [choosing,setChoosing]=useState(false);
+    const [crop,setCrop]=useState(null),[saved,setSaved]=useState('');
+    const next=discard&&discard!==true?discard:null;
+    useEffect(()=>{
       const controller=new AbortController();
       request(song,{signal:controller.signal}).then(info=>{
-        setData(info);setFields(info.fields)
-      }).catch(e=>{if(!controller.signal.aborted)setError(problem(e))});
+        if(controller.signal.aborted)return;
+        setData(info);setFields(info.fields);setBusy('')
+      }).catch(e=>{
+        if(controller.signal.aborted)return;
+        setError(problem(e));setBusy('');setData(null);setFields({})
+      });
       return ()=>controller.abort()
     },[song.audio]);
     const patch=Object.fromEntries(Object.entries(fields).filter(([k,v])=>v!==(data?.fields[k]??'')));
     const dirty=!!cover||Object.keys(patch).length>0,locked=!!busy||!!data?.readonly;
-    useEffect(()=>{
-      if(!(dirty||crop)||!document.documentElement.classList.contains('disc-desktop'))return;
-      function warn(e){e.preventDefault();e.returnValue=true}
-      window.addEventListener('beforeunload',warn);
-      return ()=>window.removeEventListener('beforeunload',warn)
-    },[dirty,crop]);
+    const dialog=useDialog(dirty||!!crop);
     function cancel(){
       if(busy)return;
       if(crop){setCrop(null);return}
@@ -153,15 +191,18 @@ export function createTagEditor(React,icon,commit,useMatches){
       if(discard){setDiscard(false);return}
       if(!dirty)close();else setDiscard(true)
     }
+    function switchTo(target){
+      if(target===batchTarget)openBatch(data?.fields||{});else selectSong(target)
+    }
     function choose(target){
       setChoosing(false);
       if(target.audio===song.audio)return;
-      if(dirty)setDiscard(target);else selectSong(target)
+      if(dirty)setDiscard(target);else switchTo(target)
     }
     function change(key,v){
-      setFields(prev=>({...prev,[key]:v}));setError('');setDiscard(false)
+      setFields(prev=>({...prev,[key]:v}));setError('');setSaved('');setDiscard(false)
     }
-    function changeCover(next){setCover(next);setError('');setDiscard(false);setCrop(null)}
+    function changeCover(next){setCover(next);setError('');setSaved('');setDiscard(false);setCrop(null)}
     async function pick(e,lyrics){
       const file=e.target.files[0];e.target.value='';
       if(!file)return;
@@ -182,11 +223,19 @@ export function createTagEditor(React,icon,commit,useMatches){
       }
       setError('');setDiscard(false);setBusy('正在校验标签并备份原文件…');
       try{
-        const image=cover?.url?{action:'replace',width:cover.width,height:cover.height,data:cover.url.split(',')[1]}:cover;
-        const updated=await commit(song,()=>request(song,{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({fields:patch,cover:image})}));
-        const target=next&&updated.find(t=>t.audio===next.audio);
-        if(target)selectSong(target);else close()
+        const {library}=await commit([song],()=>request(song,{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({fields:patch,cover:imagePatch(cover)})}));
+        const target=library.tracks.find(t=>t.id===(next?.id||song.id));
+        setCover(null);
+        setData({...data,fields,pictures:cover?Number(!!cover.url):data.pictures});
+        if(!target){
+          setBusy('');setData(null);setFields({});setError('已写入文件，但无法重新读取，请重新扫描曲库。');return
+        }
+        setSaved(library.indexError?'标签已保存，未能更新曲库索引':'已保存 · 原文件已备份');
+        // Keep the dialog and active tab. Reload the saved fields from the new file version.
+        setBusy('正在更新标签…');
+        selectSong(target);
+        if(next===batchTarget)openBatch(fields)
       }catch(err){setError(problem(err));setBusy('')}
     }
     function keydown(e){
@@ -210,7 +259,7 @@ export function createTagEditor(React,icon,commit,useMatches){
     const image=cover?cover.url:(data?.pictures?'/index-covers/'+song.coverId+'.webp':null);
     const coverText=cover?(image?'待写入 · '+cover.width+' × '+cover.height:'保存后移除内嵌封面'):
       data?.pictures?'内嵌封面'+(data.pictures>1?' · '+data.pictures+' 张':''):'无内嵌封面';
-    const note=error||busy||data?.readonly;
+    const note=error||busy||data?.readonly||saved;
     if(crop)return h('dialog',{className:'tag-editor crop-editor',ref:dialog,'aria-labelledby':'crop-heading',
       onKeyDown:keydown,onCancel:e=>{e.preventDefault();cancel()}},
       h(CropEditor,{...crop,apply:changeCover,cancel}));
@@ -219,6 +268,7 @@ export function createTagEditor(React,icon,commit,useMatches){
       h('header',null,
         h('div',null,h('h2',{id:'tag-heading'},choosing?'选择要编辑的歌曲':'编辑音乐标签'),
           h('p',{title:song.directory},choosing?'只切换编辑对象，不影响播放':data?data.format+'  ·  '+data.name:song.title)),
+        button('批量修改',()=>choose(batchTarget),{className:'tag-select'}),
         choosing?button('返回编辑',cancel):h(React.Fragment,null,
           button(h(React.Fragment,null,icon('search',15),'选择歌曲'),()=>{setDiscard(false);setChoosing(true)},{className:'tag-select'}),
           button(icon('close',18),cancel,{'aria-label':'关闭标签编辑器',className:'tag-close'}))),
@@ -245,14 +295,19 @@ export function createTagEditor(React,icon,commit,useMatches){
             h('input',{hidden:true,ref:importer,type:'file',accept:'.lrc,.txt','aria-label':'选择内嵌歌词文件',onChange:e=>pick(e,true)}),
             button('导入歌词',()=>importer.current.click(),{disabled:locked})))),
       h('footer',null,discard?
-        h(React.Fragment,null,h('span',{className:'tag-prompt',role:'status'},next?'有未保存的修改。切换到《'+next.title+'》？':'放弃尚未保存的修改？'),
+        h(React.Fragment,null,h('span',{className:'tag-prompt',role:'status'},next===batchTarget?'单曲还有未保存的修改。进入批量修改？':next?'有未保存的修改。切换到《'+next.title+'》？':'放弃尚未保存的修改？'),
           button('继续编辑',()=>setDiscard(false)),
-          next?button('放弃并切换',()=>selectSong(next)):button('放弃修改',close,{className:'tag-save'}),
+          next?button('放弃并切换',()=>switchTo(next)):button('放弃修改',close,{className:'tag-save'}),
           next&&button('保存并切换',save,{className:'tag-save'})):
         h(React.Fragment,null,
           h('div',{className:'tag-note',role:error?'alert':'status'},note||(data&&button(
             showPath?data.backupDir:'写入原文件前自动备份 · 保留最近 10 份',()=>setShowPath(x=>!x),
             {title:'备份目录 · '+data.backupDir,className:'tag-quiet'}))),
-          button('取消',cancel),button('保存修改',save,{className:'tag-save',disabled:!dirty||locked,title:'保存修改 (Ctrl+S)'})))))
+          button(dirty?'取消':'关闭',cancel),button('保存修改',save,{className:'tag-save',disabled:!dirty||locked,title:'保存修改 (Ctrl+S)'})))))
+  }
+  const BatchEditor=createBatchEditor(React,{icon,SongChooser,CropEditor,useDialog,commit,request,problem,picture,imagePatch});
+  return function TagEditor(props){
+    const [template,setTemplate]=useState(null);
+    return template?h(BatchEditor,{...props,template,back:()=>setTemplate(null)}):h(SingleEditor,{...props,openBatch:setTemplate})
   }
 }

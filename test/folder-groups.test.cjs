@@ -47,3 +47,15 @@ test('tag picker groups duplicate names, root files and nested matches without c
   assert.deepEqual(files(new Set([first])),[3]);
   assert.equal(rows().length,6)
 });
+test('selecting a branch includes collapsed descendants but only matching songs in a search',async()=>{
+  const {groupFolders,folderTree,folderSongIds}=await import('../site/assets/folder-groups.js');
+  const root='D:\\音乐',other='G:\\音乐';
+  const tracks=Array.from({length:130},(_,id)=>{
+    const folder=id===0?other:root,relativeDir=id%2?'':'专辑\\现场';
+    return {id,folder,relativeDir,directory:folder+'\\'+relativeDir}
+  });
+  const branch=list=>folderTree(groupFolders(list)).get(root);
+  assert.equal(new Set(folderSongIds(branch(tracks))).size,129);
+  assert.deepEqual(folderSongIds(branch(tracks.filter(s=>s.id<4))),[1,3,2]);
+  assert.deepEqual(folderSongIds(branch(tracks).children.get(root+'\\专辑')),tracks.filter(s=>s.id&&!(s.id%2)).map(s=>s.id))
+});

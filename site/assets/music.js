@@ -184,7 +184,8 @@ export function createDeck(React) {
   function updateLibrary(result,user=false,edited=null){
     const prev=latest;
     if(result.revision===prev?.revision)return;
-    const replacement=edited&&current?.audio===edited.audio&&result.tracks.find(t=>t.id===edited.id);
+    const replacement=edited&&current&&edited.some(t=>t.audio===current.audio)
+      &&result.tracks.find(t=>t.id===current.id&&t.audio!==current.audio);
     if(replacement){
       const position=audio.currentTime,resume=!audio.paused&&!audio.ended;
       loadSong(replacement);audio.currentTime=position;
@@ -210,13 +211,12 @@ export function createDeck(React) {
     result.stageKey=sameOrder?prev.stageKey:result.revision+':'+result.active?.directory;
     latest=result;apply?.(result)
   }
-  async function commitTags(song,save){
+  async function commitTags(songs,save){
     savingTags=true;
     try{
-      const {library}=await save();
-      updateLibrary(library,true,song);
-      toast(library.indexError?'标签已保存，未能更新曲库索引':'标签已保存 · 原文件已备份');
-      return library.tracks
+      const result=await save();
+      updateLibrary(result.library,true,songs);
+      return result
     }finally{savingTags=false}
   }
   function summary(list){
@@ -256,7 +256,7 @@ export function createDeck(React) {
       list&&h('p',null,list.problem?'检查文件夹连接，或选择其他曲库目录。':'扫描一次建立曲库。添加或移除歌曲后，点击扫描更新。'),
       list&&h('div',{className:'music-empty-actions'},
         h('button',{className:'music-empty-scan',onClick:()=>readLibrary(true)},icon('sync',16),'扫描曲库'),h(FolderButton,{empty:true})))):h(stage,{key:list.stageKey,tracks:list.active.songs}),
-      h(FolderSettings),editing&&h(TagEditor,{key:editing.audio,song:editing,songs:list.tracks,selectSong:setEditing,close:()=>setEditing(null)}),h(Notice))
+      h(FolderSettings),editing&&h(TagEditor,{key:editing.id,song:editing,songs:list.tracks,selectSong:setEditing,close:()=>setEditing(null)}),h(Notice))
   }
   function Notice(){useAudio();return message?h('div',{role:'status',className:'music-toast'},message):null}
   const paths={play:'M8 5v14l12-7z',pause:'M6 5h4v14H6zm8 0h4v14h-4z',prev:'M5 5h2v14H5zm14 0v14L8 12z',next:'M17 5h2v14h-2zM5 5v14l11-7z',sound:'M3 9h4l5-4v14l-5-4H3z M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14',mute:'M3 9h4l5-4v14l-5-4H3z M16 9l6 6 M22 9l-6 6',sync:'M20 4v6h-6M4 20v-6h6M20 10A8 8 0 0 0 6 6M4 14a8 8 0 0 0 14 4',back:'M20 12H4m7-7-7 7 7 7'};
