@@ -16,7 +16,7 @@ export function createBatchEditor(React,{icon,SongChooser,CropEditor,useDialog,c
     const [cover,setCover]=useState(null),[crop,setCrop]=useState(null),picker=useRef(null);
     const [review,setReview]=useState(false),[discard,setDiscard]=useState(null);
     const [busy,setBusy]=useState(''),[error,setError]=useState(''),[report,setReport]=useState(null);
-    const [progress,setProgress]=useState(null),[showPath,setShowPath]=useState(false);
+    const [progress,setProgress]=useState(null);
     const targets=React.useMemo(()=>songs.filter(t=>selected.has(t.id)),[songs,selected]);
     const enabled=fields.filter(([key])=>checked.has(key));
     const dirty=!!(cover||enabled.length),dialog=useDialog(dirty||!!crop);
@@ -33,7 +33,7 @@ export function createBatchEditor(React,{icon,SongChooser,CropEditor,useDialog,c
       },500);
       return ()=>{clearInterval(timer);controller.abort()}
     },[saving]);
-    function resetNote(){setDiscard(null);setError('');setReport(null);setShowPath(false)}
+    function resetNote(){setDiscard(null);setError('');setReport(null)}
     function leave(action){
       if(busy)return;
       if(dirty)setDiscard(()=>action);else action()
@@ -88,7 +88,7 @@ export function createBatchEditor(React,{icon,SongChooser,CropEditor,useDialog,c
       const patch=Object.fromEntries(enabled.map(([key])=>[key,values[key].trim()]));
       setProgress({done:0,total:targets.length});setBusy('saving');resetNote();
       try{
-        const {library,results,backup}=await commit(targets,()=>request(null,{method:'POST',
+        const {library,results}=await commit(targets,()=>request(null,{method:'POST',
           headers:{'Content-Type':'application/json'},body:JSON.stringify({tracks,fields:patch,cover:imagePatch(cover)})}));
         const fresh=library.tracks.find(t=>t.id===song.id);
         if(fresh&&fresh.audio!==song.audio){
@@ -96,7 +96,7 @@ export function createBatchEditor(React,{icon,SongChooser,CropEditor,useDialog,c
           if(results.some(r=>r.id===song.id&&!r.error))setSource({...source,...patch})
         }
         const failed=results.filter(r=>r.error);
-        setReport({backup,failed,count:results.length-failed.length,indexError:library.indexError});
+        setReport({failed,count:results.length-failed.length,indexError:library.indexError});
         if(failed.length){
           // Retrying must not write to the files that already succeeded.
           setSelected(new Set(failed.map(f=>f.id)))
@@ -150,7 +150,7 @@ export function createBatchEditor(React,{icon,SongChooser,CropEditor,useDialog,c
     function confirmation(){
       return h(Fragment,null,
         h('header',null,h('div',null,h('h2',{id:'tag-heading'},saving?'正在批量保存':'确认修改 '+targets.length+' 首歌曲'),
-          h('p',null,'只写入以下内容。每首歌都会先备份原文件。'))),
+          h('p',null,'仅修改以下内容，其他标签保持不变。'))),
         h('div',{className:'tag-content batch-review'},
           h('div',{className:'batch-summary'},
             cover&&h('img',{src:cover.url,alt:'统一封面'}),
@@ -160,16 +160,16 @@ export function createBatchEditor(React,{icon,SongChooser,CropEditor,useDialog,c
             h('strong',null,t.fileName),h('small',{title:t.directory},shortDirectory(t)))))),
         h('footer',null,saving?
           h('div',{className:'batch-progress',role:'status'},
-            h('span',null,progress.done===progress.total?'正在更新曲库…':'正在备份并写入'),
+            h('span',null,progress.done===progress.total?'正在更新曲库…':'正在写入并校验标签'),
             h('progress',{max:progress.total,value:progress.done}),progress.done+' / '+progress.total):
           h(Fragment,null,
-            h('div',{className:'tag-note'},'批量备份需手动清理，请预留磁盘空间。'),
+            h('div',{className:'tag-note'},'保存后直接修改原文件，无法撤销。'),
             button('返回修改',cancel),button('确认保存 '+targets.length+' 首',save,{className:'tag-save'}))))
     }
     function edit(){
       const failed=report?.failed.length;
       const byId=failed?new Map(targets.map(t=>[t.id,t])):null;
-      const message=report&&('已保存 '+report.count+' 首'+(failed?'，失败 '+failed+' 首，仅保留失败项':' · 已备份')+
+      const message=report&&('已保存 '+report.count+' 首'+(failed?'，失败 '+failed+' 首，仅保留失败项':'')+
         (report.indexError?' · 未能更新曲库索引':''));
       return h(Fragment,null,
         h('header',null,h('div',null,h('h2',{id:'tag-heading'},'批量修改 · '+targets.length+' 首'),
@@ -189,8 +189,7 @@ export function createBatchEditor(React,{icon,SongChooser,CropEditor,useDialog,c
             button('继续编辑',()=>setDiscard(null)),button('放弃修改',discard,{className:'tag-save'})):
           h(Fragment,null,
             h('div',{className:'tag-note',role:error?'alert':'status'},
-              error||busy||(report?button(showPath?report.backup:message,()=>setShowPath(!showPath),
-                {className:'tag-quiet',title:'点击查看备份路径 · '+report.backup}):'每首歌的标题、音轨号和歌词都会保留。')),
+              error||busy||message||'每首歌的标题、音轨号和歌词都会保留。'),
             button(failed?'重试失败项':'批量保存',preview,{className:'tag-save',disabled:!!busy||!dirty||!targets.length}))))
     }
     return h('dialog',{className:'tag-editor '+(crop?'crop-editor':'batch-editor'),ref:dialog,

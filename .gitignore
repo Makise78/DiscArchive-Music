@@ -9,6 +9,7 @@ coverage/
 *.nsis.7z
 __pycache__/
 *.py[cod]
+!tagger/_internal/*.pyd
 .venv/
 .pytest_cache/
 test/tag-test-*/

@@ -166,7 +166,7 @@ export function createTagEditor(React,icon,commit,useMatches){
     const picker=useRef(null),importer=useRef(null),body=useRef(null);
     const [data,setData]=useState(null),[fields,setFields]=useState({}),[tab,setTab]=useState(0);
     const [cover,setCover]=useState(null),[busy,setBusy]=useState(''),[error,setError]=useState('');
-    const [discard,setDiscard]=useState(false),[showPath,setShowPath]=useState(false);
+    const [discard,setDiscard]=useState(false);
     const [choosing,setChoosing]=useState(false);
     const [crop,setCrop]=useState(null),[saved,setSaved]=useState('');
     const next=discard&&discard!==true?discard:null;
@@ -221,7 +221,7 @@ export function createTagEditor(React,icon,commit,useMatches){
           setTab(key==='bpm'?1:0);return
         }
       }
-      setError('');setDiscard(false);setBusy('正在校验标签并备份原文件…');
+      setError('');setDiscard(false);setBusy('正在写入并校验标签…');
       try{
         const {library}=await commit([song],()=>request(song,{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({fields:patch,cover:imagePatch(cover)})}));
@@ -231,7 +231,7 @@ export function createTagEditor(React,icon,commit,useMatches){
         if(!target){
           setBusy('');setData(null);setFields({});setError('已写入文件，但无法重新读取，请重新扫描曲库。');return
         }
-        setSaved(library.indexError?'标签已保存，未能更新曲库索引':'已保存 · 原文件已备份');
+        setSaved(library.indexError?'标签已保存，未能更新曲库索引':'已保存');
         // Keep the dialog and active tab. Reload the saved fields from the new file version.
         setBusy('正在更新标签…');
         selectSong(target);
@@ -300,9 +300,7 @@ export function createTagEditor(React,icon,commit,useMatches){
           next?button('放弃并切换',()=>switchTo(next)):button('放弃修改',close,{className:'tag-save'}),
           next&&button('保存并切换',save,{className:'tag-save'})):
         h(React.Fragment,null,
-          h('div',{className:'tag-note',role:error?'alert':'status'},note||(data&&button(
-            showPath?data.backupDir:'写入原文件前自动备份 · 保留最近 10 份',()=>setShowPath(x=>!x),
-            {title:'备份目录 · '+data.backupDir,className:'tag-quiet'}))),
+          h('div',{className:'tag-note',role:error?'alert':'status'},note||(data&&'保存后直接修改原文件，无法撤销。')),
           button(dirty?'取消':'关闭',cancel),button('保存修改',save,{className:'tag-save',disabled:!dirty||locked,title:'保存修改 (Ctrl+S)'})))))
   }
   const BatchEditor=createBatchEditor(React,{icon,SongChooser,CropEditor,useDialog,commit,request,problem,picture,imagePatch});

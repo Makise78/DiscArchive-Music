@@ -1,6 +1,7 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
 *.exe binary
+tagger/_internal/** binary
 *.ico binary
 *.png binary
 *.jpg binary

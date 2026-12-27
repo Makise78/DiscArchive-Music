@@ -142,15 +142,16 @@ test('load a legacy folder and keep working when another root goes offline',asyn
   assert.deepEqual(reconnected.unavailable,[]);
   assert.equal(reconnected.tracks.length,2)
 });
-test('write changed fields and cover, preserve samples, verify backup and refreshed metadata',async t=>{
-  const {url,send,address,file,track}=await fixture(t);
+test('save fields and cover without a backup, preserve samples and reload metadata',async t=>{
+  const {url,send,address,file,track,tmp,dir}=await fixture(t);
+  const originalId=(await fs.stat(file,{bigint:true})).ino;
   const fields={title:'新歌名',artist:'歌手',date:'2025',composer:'作曲',track:'3',tracktotal:'12',
     lyrics:'[00:00]第一行\n[00:01]第二行'};
   const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
   const response=await send(track,fields,{action:'replace',data:png,width:1,height:1});
   const saved=await response.json();
   assert.equal(response.status,200,saved.error);
-  assert.deepEqual(await fs.readFile(saved.backup),silentWav());
+  assert.equal(Object.hasOwn(saved,'backup'),false);
   assert.deepEqual((await fs.readFile(file)).subarray(44,8044),silentWav().subarray(44));
   const next=saved.library.tracks[0];
   assert.equal(next.title,fields.title);assert.equal(next.year,'2025');assert.equal(next.seconds,1);
@@ -161,19 +162,45 @@ test('write changed fields and cover, preserve samples, verify backup and refres
   assert.equal(await fetch(new URL(next.audio.replace('/listen/','/lyrics/'),address)).then(r=>r.text()),fields.lyrics);
   const update=await send(next,{tracktotal:'14',artist:''},{action:'clear'}).then(r=>r.json());
   const read=await fetch(url(update.library.tracks[0])).then(r=>r.json());
+  assert.equal(Object.hasOwn(read,'backupDir'),false);
+  assert.equal((await fs.stat(file,{bigint:true})).ino,originalId);
+  await fs.rename(file,file+'.moved');
+  await fs.rename(file+'.moved',file);
+  assert.deepEqual(await fs.readdir(dir),['样本.wav']);
+  await assert.rejects(fs.stat(path.join(tmp,'tag-backups')),{code:'ENOENT'});
   assert.equal(read.pictures,0);assert.equal(read.fields.track,'3');assert.equal(read.fields.tracktotal,'14');
   assert.equal(read.fields.composer,fields.composer);assert.equal(read.fields.artist||'','')
 });
 test('reject invalid edits and external changes without touching the source',async t=>{
-  const {send,file,dir,track}=await fixture(t);
+  const {send,file,dir,track,tmp}=await fixture(t);
   assert.equal((await send(track,{track:'-1'})).status,400);
   assert.equal((await send(track,{},{action:'replace',data:'bad',width:1,height:1})).status,400);
   assert.equal((await send(track,{unknown:'bad'})).status,422);
+  assert.equal((await send(track,{artist:'未保存',date:'invalid-date'})).status,422);
   assert.deepEqual(await fs.readFile(file),silentWav());
   await fs.appendFile(file,'changed');
   assert.equal((await send(track,{artist:'过期'})).status,409);
   assert.deepEqual(await fs.readdir(dir),['样本.wav']);
+  await assert.rejects(fs.stat(path.join(tmp,'tag-backups')),{code:'ENOENT'});
   assert.deepEqual(await fs.readFile(file),Buffer.concat([silentWav(),Buffer.from('changed')]))
+});
+test('single and batch saves never create, update or prune legacy backups',async t=>{
+  const {tmp,send,track,batch,dir}=await fixture(t);
+  const old=path.join(tmp,'tag-backups');
+  // More than ten entries catches a regression to the old retention policy.
+  for(let i=0;i<11;i++){
+    const sub=path.join(old,String(20260101000000000n+BigInt(i))+'-abcdef01');
+    await fs.mkdir(sub,{recursive:true});
+    await fs.writeFile(path.join(sub,'样本.wav.bak'),'legacy '+i)
+  }
+  const list=async()=>(await fs.readdir(old,{recursive:true})).sort();
+  const before=await list();
+  const first=await send(track,{artist:'单曲'}).then(r=>r.json());
+  const second=await batch(first.library.tracks,{album:'批量'}).then(r=>r.json());
+  assert.equal(second.library.tracks[0].album,'批量');
+  assert.deepEqual(await list(),before);
+  assert.equal(await fs.readFile(path.join(old,'20260101000000000-abcdef01','样本.wav.bak'),'utf8'),'legacy 0');
+  assert.deepEqual(await fs.readdir(dir),['样本.wav'])
 });
 test('batch checks the complete selection and shared fields before writing',async t=>{
   const {batch,track,file,address}=await fixture(t);
@@ -185,11 +212,10 @@ test('batch checks the complete selection and shared fields before writing',asyn
   assert.equal((await fetch(address+'api/tags/batch',{method:'POST',body:'{}'})).status,403);
   assert.deepEqual(await fs.readFile(file),silentWav())
 });
-test('batch preserves distinct tags and backups, reports stale files and only refreshes successes',async t=>{
-  const {batch,dir,file,send,track,url,address}=await fixture(t);
+test('batch preserves distinct tags, skips stale files and leaves no backup or work copies',async t=>{
+  const {batch,dir,file,send,track,url,address,tmp}=await fixture(t);
   const fields={title:'独立标题',lyrics:'测试文本',track:'4',genre:'保留'};
   await send(track,fields);
-  const original=await fs.readFile(file);
   const nested=path.join(dir,'第二张');
   await fs.mkdir(nested);
   const copy=path.join(nested,path.basename(file)),changed=path.join(dir,'已变更.wav');
@@ -204,13 +230,18 @@ test('batch preserves distinct tags and backups, reports stale files and only re
   await fs.writeFile(path.join(dir,'未扫描.wav'),silentWav());
   const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
   const shared={artist:'同一位',album:'同一张'};
-  const {library,results,backup}=await batch([first,stale,second],shared,{action:'replace',data:png,width:1,height:1}).then(r=>r.json());
+  const before=(await fs.readdir(dir,{recursive:true})).sort();
+  const identities=async()=>Promise.all([file,copy].map(async f=>(await fs.stat(f,{bigint:true})).ino));
+  const ids=await identities();
+  const result=await batch([first,stale,second],shared,{action:'replace',data:png,width:1,height:1}).then(r=>r.json());
+  const {library,results}=result;
   assert.equal(library.tracks.length,4);
   assert.deepEqual(results.map(r=>!!r.error),[false,true,false]);
   assert.match(results[1].error,/文件已变化/);
-  assert.deepEqual(JSON.parse(await fs.readFile(path.join(backup,'manifest.json'),'utf8')),{'0001':file,'0002':changed,'0003':copy});
-  assert.deepEqual(await fs.readFile(path.join(backup,'0001','样本.wav.bak')),original);
-  assert.deepEqual(await fs.readFile(path.join(backup,'0003','样本.wav.bak')),silentWav());
+  assert.equal(Object.hasOwn(result,'backup'),false);
+  assert.deepEqual(await identities(),ids);
+  assert.deepEqual((await fs.readdir(dir,{recursive:true})).sort(),before);
+  await assert.rejects(fs.stat(path.join(tmp,'tag-backups')),{code:'ENOENT'});
   assert.deepEqual(await fs.readFile(changed),Buffer.concat([silentWav(),Buffer.from('changed')]));
   const updated=s=>library.tracks.find(t=>t.id===s.id);
   for(const item of [stale,other])assert.deepEqual(updated(item),item);

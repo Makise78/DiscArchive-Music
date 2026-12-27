@@ -93,7 +93,6 @@
 .tag-editor footer .tag-save{background:var(--ds-ink);color:var(--ds-ink-inverse)}
 .tag-editor .tag-note{font-size:13px;color:var(--ds-ink-secondary);overflow-wrap:anywhere;min-width:0}
 .tag-note[role=alert]{color:var(--ds-ink);border-left:2px solid currentColor;padding-left:9px}
-.tag-editor .tag-note button{height:auto;padding:0;max-width:100%;text-align:left;line-height:1.55;overflow-wrap:anywhere;user-select:text}
 .tag-multi-tools,.tag-multi-row,.batch-progress{display:flex;align-items:center;gap:10px}
 .tag-multi-tools{margin-bottom:9px;color:var(--ds-ink-secondary);font-size:13px}
 .tag-multi-tools span{margin-right:auto}

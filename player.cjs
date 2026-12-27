@@ -142,7 +142,6 @@ function slice(header,size){
 function createPlayer(dir,{configFile=settingsFile,chooseFolder=pickFolder,lookup=findLyrics}={}){
   let db=library(dir||defaultMusic),changing=false,savingTags=false,activeDirectory=null;
   let batchProgress=null;
-  const backupDir=path.join(path.dirname(configFile),'tag-backups');
   const indexFile=path.join(path.dirname(configFile),path.parse(configFile).name+'-index.json');
   const modeFile=path.join(path.dirname(configFile),path.parse(configFile).name+'-playback.json');
   const modes=['loop','order','single','shuffle'];
@@ -196,7 +195,7 @@ function createPlayer(dir,{configFile=settingsFile,chooseFolder=pickFolder,looku
         const entry=target();
         const result=await readTags(entry,entry.root);
         target();
-        return json(200,{...result,backupDir})
+        return json(200,result)
       }
       if(p==='/api/tags/progress'&&req.method==='GET')return json(200,batchProgress);
       const batch=p==='/api/tags/batch';
@@ -226,20 +225,20 @@ function createPlayer(dir,{configFile=settingsFile,chooseFolder=pickFolder,looku
           if(batch){
             savingTags=true;
             batchProgress={done:0,total:0};
-            const {edited,results,backup}=await saveBatch(options,db.track,backupDir,batchProgress);
+            const {edited,results}=await saveBatch(options,db.track,batchProgress);
             if(edited.size){
               await db.refresh(edited);
               await saveIndex()
             }
-            return json(200,{library:db.current(),results,backup})
+            return json(200,{library:db.current(),results})
           }
           if(tag){
             savingTags=true;
             const entry=target();
-            const backup=await saveTags(entry,entry.root,options,backupDir);
+            await saveTags(entry,entry.root,options);
             const library=await db.refresh(new Set([entry]));
             await saveIndex();
-            return json(200,{library,backup})
+            return json(200,{library})
           }
           if(p==='/api/library/scan'){
             const data=await db.refresh();

@@ -189,7 +189,7 @@ async function start(){
     if(player?.savingTags){
       event.preventDefault();
       if(!win.isVisible())activate();
-      dialog.showMessageBox(win,{type:'info',title:name,message:'正在备份并保存歌曲标签，请稍后再关闭。'});
+      dialog.showMessageBox(win,{type:'info',title:name,message:'正在保存歌曲标签，请稍后再关闭。'});
       return
     }
     rememberBounds()

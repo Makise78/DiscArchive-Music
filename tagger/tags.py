@@ -1,8 +1,10 @@
 """Offline tag adapter. The field names follow cd-player/taglib.py.
-Only the server's private work copy is ever passed in write mode.
+Writes use the indexed recording itself, with one short-lived handle per job.
 """
 import base64
 import json
+import os
+import stat
 import sys
 
 from mutagen.flac import FLAC, Picture
@@ -40,13 +42,14 @@ class Invalid(Exception):
     pass
 
 
-def load(path, ext):
+def load(stream, ext):
+    stream.seek(0)
     if ext in (".ogg", ".opus"):
-        with open(path, "rb") as stream:
-            cls = OggOpus if b"OpusHead" in stream.read(128) else OggVorbis
+        cls = OggOpus if b"OpusHead" in stream.read(128) else OggVorbis
+        stream.seek(0)
     else:
         cls = {".mp3": MP3, ".flac": FLAC, ".wav": WAVE, ".m4a": MP4, ".mp4a": MP4}[ext]
-    return cls(path)
+    return cls(stream)
 
 
 def text(value):
@@ -216,11 +219,20 @@ def artwork(song, change):
     return len(pictures)
 
 
-def run(job):
-    path, ext = job["file"], job["ext"]
-    song = load(path, ext)
-    if "fields" not in job:
-        return {"fields": fields_for(song, {}), "pictures": artwork(song, None)}
+def verify_source(stream, expected):
+    info = os.fstat(stream.fileno())
+    # libuv reports the 32-bit volume serial and 64-bit file ID on Windows.
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or (info.st_dev & 0xffffffff) != int(expected["dev"])
+            or (info.st_ino & 0xffffffffffffffff) != int(expected["ino"])
+            or info.st_size != int(expected["size"])
+            or info.st_mtime_ns != int(expected["mtimeNs"])):
+        raise Invalid("文件已变化，请关闭编辑器并重新扫描。")
+
+
+def write_tags(stream, job):
+    verify_source(stream, job["expected"])
+    song = load(stream, job["ext"])
     patch = job["fields"]
     if not set(patch).issubset(FIELDS):
         raise Invalid("有无法识别的标签字段。")
@@ -228,17 +240,31 @@ def run(job):
         song.add_tags()
     seconds = song.info.length
     fields_for(song, patch)
-    expected = artwork(song, job.get("cover"))
+    pictures = artwork(song, job.get("cover"))
+    # Check normalized values in memory before writing to the original.
+    verify_fields(song, patch)
+    options = {}
     if isinstance(song, (MP3, WAVE)):
         # Keep existing ID3v2.3 unless updated values need v2.4-only frames.
         v3 = song.tags.version[1] == 3 and not ({"mood", "originaldate", "date"} & patch.keys())
-        song.save(v2_version=3 if v3 else 4)
-    else:
-        song.save()
-    check = load(path, ext)
-    saved = fields_for(check, {})
-    if abs(check.info.length - seconds) > .1 or artwork(check, None) != expected:
-        raise Invalid("音频或封面校验失败，未替换原文件。")
+        options["v2_version"] = 3 if v3 else 4
+    verify_source(stream, job["expected"])
+    try:
+        stream.seek(0)
+        song.save(stream, **options)
+        stream.flush()
+        os.fsync(stream.fileno())
+        check = load(stream, job["ext"])
+        if abs(check.info.length - seconds) > .1 or artwork(check, None) != pictures:
+            raise Invalid("音频或封面校验失败。")
+        verify_fields(check, patch)
+    except Exception as err:
+        raise Invalid("写入或回读校验失败，请重新扫描并检查原文件。") from err
+    return {"verified": True}
+
+
+def verify_fields(song, patch):
+    saved = fields_for(song, {})
     for key, value in patch.items():
         found = saved.get(key, "")
         if key in ("disc", "track", "tracktotal", "disctotal", "bpm") and value.isdecimal() and found.isdecimal():
@@ -247,8 +273,16 @@ def run(job):
         if found != value:
             if key in ("date", "originaldate"):
                 raise Invalid("请使用 YYYY、YYYY-MM 或 YYYY-MM-DD 格式的日期。")
-            raise Invalid("标签 “" + key + "” 无法原样保存，未替换原文件。")
-    return {"verified": True}
+            raise Invalid("标签 “" + key + "” 无法原样保存。")
+
+
+def run(job):
+    writing = "fields" in job
+    with open(job["file"], "r+b" if writing else "rb") as stream:
+        if writing:
+            return write_tags(stream, job)
+        song = load(stream, job["ext"])
+        return {"fields": fields_for(song, {}), "pictures": artwork(song, None)}
 
 
 if __name__ == "__main__":

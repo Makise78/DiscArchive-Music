@@ -4,14 +4,16 @@
 
 一款面向 Windows 的本地音乐播放器。把音乐文件夹变成可拖动的 3D 唱片架，点开唱片就能查看封面、波形和逐行歌词。
 
-## 下载 v1.6.0
+## 下载 v1.6.1
 
 | Windows x64 | 使用方式 |
 | --- | --- |
-| [免安装版 · Portable](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.6.0/DiscArchive-Music-1.6.0-Portable-x64.exe) | 双击运行，首次启动需要等待解压 |
-| [安装版 · Setup](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.6.0/DiscArchive-Music-1.6.0-Setup-x64.exe) | 可选安装路径，创建桌面和开始菜单快捷方式 |
+| [免安装版 · Portable](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.6.1/DiscArchive-Music-1.6.1-Portable-x64.exe) | 双击运行，首次启动需要等待解压 |
+| [安装版 · Setup](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.6.1/DiscArchive-Music-1.6.1-Setup-x64.exe) | 可选安装路径，创建桌面和开始菜单快捷方式 |
 
-两个版本均内置播放器和标签编辑组件，无需安装 Node.js。文件校验值见 [v1.6.0 发行页](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.6.0)。
+两个版本均内置播放器和标签编辑组件，无需安装 Node.js。文件校验值见 [v1.6.1 发行页](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.6.1)。
+
+**升级提示**　从 v1.6.1 起，保存标签会直接修改歌曲文件，不再自动备份。保存后无法在播放器中撤销。升级不会清理旧备份。
 
 首次打开时，点击「目录 → 添加文件夹」，按需勾选「包含子文件夹」，再点击「保存并扫描」。以后添加或移除歌曲，点击顶栏的「扫描曲库」即可更新。
 
@@ -34,8 +36,9 @@
 | v1.4.0 | 封面支持拖动选区，按正方形、原图比例或自由尺寸裁剪。新增系统托盘和四种播放模式，支持顺序播放、列表循环、单曲循环和随机播放。 |
 | [v1.5.0](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.5.0) | 标签编辑器按总文件夹、子文件夹和文件名选歌，搜索结果保留目录层级。更换收起到托盘的图标，支持从任务栏缩略图和托盘菜单切歌、播放或暂停。修复旧曲库索引重启后可能无法打开标签的问题。 |
 | [v1.6.0](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.6.0) | 单曲保存后停留在当前标签页。支持跨目录多选、整文件夹选择和全选搜索结果，可批量修改艺术家、专辑、专辑艺术家、年份或日期、流派、作曲及封面。写入前可核对清单，写入时显示进度，失败项可单独重试。 |
+| [v1.6.1](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.6.1) | 单曲和批量编辑均直接写入原文件，取消自动备份和整首歌的临时副本。写入前核对文件，写入后回读标签并关闭文件。标签组件直接加载随附依赖，减少每次编辑时的磁盘写入。 |
 
-**批量编辑提示**　可以从当前歌曲带入艺术家、专辑和封面。只写入勾选的字段和选定的新封面，每首歌的标题、音轨号和歌词都会保留。每批原文件单独备份，请预留足够的磁盘空间。
+**批量编辑提示**　可以从当前歌曲带入艺术家、专辑和封面。只写入勾选的字段和选定的新封面，每首歌的标题、音轨号和歌词都会保留。保存前请核对歌曲和字段清单。
 
 ## 从源码运行
 
@@ -56,11 +59,11 @@ npm start
 | `npm run icon` | 生成桌面图标及深浅色任务栏控件 |
 | `npm run dist` | 生成 Windows x64 安装版和免安装版，输出到 `dist/` |
 
-仓库包含启动所需的前端资源和 Windows 标签组件 `tagger/DiscTags.exe`。组件源代码和重新构建方法见 [标签组件说明](tagger/README.md)。当前构建未配置代码签名。
+仓库包含启动所需的前端资源和 Windows 标签组件 `tagger/DiscTags.exe` 及其依赖目录 `tagger/_internal`。组件源代码和重新构建方法见 [标签组件说明](tagger/README.md)。当前构建未配置代码签名。
 
 ## 文件与数据
 
-曲库设置、扫描索引、播放偏好和标签备份保存在本机 `%LOCALAPPDATA%\DiscArchive-Music` 下。保存标签会修改歌曲文件。`tag-backups` 子目录保留最近 10 份单曲备份。批量备份按批次单独保存，需手动清理。仓库不包含个人音乐和曲库索引。
+曲库设置、扫描索引和播放偏好保存在本机 `%LOCALAPPDATA%\DiscArchive-Music` 下。从 v1.6.1 起，保存标签直接更新歌曲文件，不再生成备份。升级时不会删除旧版的 `tag-backups` 目录。仓库不包含个人音乐和曲库索引。
 
 更多操作见 [桌面版说明](桌面版说明.md)。
 
