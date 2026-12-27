@@ -4,6 +4,10 @@
 
 一款面向 Windows 的本地音乐播放器。把音乐文件夹变成可拖动的 3D 唱片架，点开唱片就能查看封面、波形和逐行歌词。
 
+[下载 Windows 版](https://github.com/Makise78/DiscArchive-Music/releases/latest) · [更多截图](#界面预览) · [版本记录](#版本更新记录)
+
+[![Wave 视图中沿波浪排列的 3D 唱片盒和底部播放控件](docs/screenshots/wave.png)](docs/screenshots/wave.png)
+
 ## 下载 v1.6.1
 
 | Windows x64 | 使用方式 |
@@ -16,6 +20,16 @@
 **升级提示**　从 v1.6.1 起，保存标签会直接修改歌曲文件，不再自动备份。保存后无法在播放器中撤销。升级不会清理旧备份。
 
 首次打开时，点击「目录 → 添加文件夹」，按需勾选「包含子文件夹」，再点击「保存并扫描」。以后添加或移除歌曲，点击顶栏的「扫描曲库」即可更新。
+
+## 界面预览
+
+截图来自 v1.6.1 桌面版，使用演示曲库。点击图片可放大查看。
+
+| Shelf 唱片架 | 播放与逐行歌词 |
+| :---: | :---: |
+| [![Shelf 视图中竖放的唱片盒，盒脊印有歌名和歌手](docs/screenshots/shelf.png)](docs/screenshots/shelf.png) | [![打开唱片盒播放《日落航线》，右侧高亮当前歌词，底部显示点阵波形](docs/screenshots/player.png)](docs/screenshots/player.png) |
+| **文件夹与曲目搜索** | **音乐标签与封面编辑** |
+| [![展开本地曲库的子文件夹，在选中的文件夹中搜索或播放歌曲](docs/screenshots/library.png)](docs/screenshots/library.png) | [![标签编辑器中的专辑封面、曲目信息及批量修改入口](docs/screenshots/tags.png)](docs/screenshots/tags.png) |
 
 ## 主要功能
 
