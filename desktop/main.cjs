@@ -4,7 +4,7 @@ const path=require('node:path');
 const fs=require('node:fs');
 const {createPlayer}=require('../player.cjs');
 const {createUpdater,releases}=require('./updates.cjs');
-const {launchInstaller}=require('./installer.cjs');
+const {launchInstaller,cleanInstallers}=require('./installer.cjs');
 
 const name='DiscArchive Music';
 app.setName(name);
@@ -197,8 +197,10 @@ async function start(){
   });
   roundWindow(win);
   const contents=win.webContents;
+  const updateFolder=path.join(app.getPath('userData'),'updater');
+  cleanInstallers(updateFolder);
   updater=createUpdater({
-    version:app.getVersion(),folder:path.join(app.getPath('userData'),'updater'),
+    version:app.getVersion(),folder:updateFolder,
     portable:app.isPackaged?process.env.PORTABLE_EXECUTABLE_FILE:undefined,packaged:app.isPackaged,
     fetch:(url,options)=>net.fetch(url,options),
     publish:state=>{if(!contents.isDestroyed())contents.send('disc:preferences',state)},
@@ -256,7 +258,7 @@ async function start(){
     player?.server.close();player?.server.closeAllConnections();
     const update=await updater.stop(installNow);
     if(update){
-      try{await launchInstaller(update,installNow)}
+      try{await launchInstaller(update,installNow,updateFolder)}
       catch{dialog.showErrorBox(name,'无法启动更新程序，请从 GitHub 发布页手动更新。')}
     }
     app.quit()

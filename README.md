@@ -85,7 +85,7 @@ npm start
 | `npm run dist` | 生成 Windows x64 安装版和免安装版，输出到 `dist/` |
 | `npm run update:manifest` | 仅供发布者使用，读取本地签名密钥并为两个已构建的 EXE 生成 `dist/disc-update.json` |
 
-每次发布前更新 `tools/release-notes.txt`，构建并签署清单。将两个 EXE 和 `disc-update.json` 一起上传到对应版本的 GitHub Release，再设为最新版。客户端用内置公钥验证清单签名，下载后比对 SHA-256。签名私钥不随源码或程序分发。
+打包时会使用 Windows 的 .NET Framework 4.x 编译器，将 `desktop/DiscUpdate.cs` 构建为随播放器分发的更新程序。每次发布前更新 `tools/release-notes.txt`，构建并签署清单。将两个 EXE 和 `disc-update.json` 一起上传到对应版本的 GitHub Release，再设为最新版。客户端用内置公钥验证清单签名，下载后比对 SHA-256。签名私钥不随源码或程序分发。
 
 仓库包含启动所需的前端资源和 Windows 标签组件 `tagger/DiscTags.exe` 及其依赖目录 `tagger/_internal`。组件源代码和重新构建方法见 [标签组件说明](tagger/README.md)。当前 EXE 未配置 Windows 代码签名。
 

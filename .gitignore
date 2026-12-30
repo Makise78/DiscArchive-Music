@@ -21,6 +21,7 @@ test/tag-test-*/
 .npmrc
 *.key
 *.dpapi
+desktop/DiscUpdate.exe
 *.private.json
 *.pem
 *.p12
