@@ -65,6 +65,16 @@ internal static class DiscUpdate {
                 if (portable.Length == 0) {
                     using (var setup = Start(source, restart ? "/S --updated --force-run" : "/S --updated")) {
                         setup.WaitForExit();
+                        if (setup.ExitCode == 1223) {
+                            MessageBox.Show("已取消管理员授权。可重新打开播放器，稍后再检查更新。", "DiscArchive Music",
+                                MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            return 1223;
+                        }
+                        if (setup.ExitCode == 5) {
+                            MessageBox.Show("无法写入原安装目录。请使用原 Windows 账户授权更新，或从 GitHub 发布页下载后手动安装。", "DiscArchive Music",
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            return 5;
+                        }
                         if (setup.ExitCode != 0) throw new InvalidOperationException("setup");
                     }
                     return 0;

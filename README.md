@@ -8,16 +8,18 @@
 
 [![Wave 视图中沿波浪排列的 3D 唱片盒和底部播放控件](docs/screenshots/wave.png)](docs/screenshots/wave.png)
 
-## 下载 v1.8.0
+## 下载 v1.8.1
 
 | Windows x64 | 使用方式 |
 | --- | --- |
-| [免安装版 · Portable](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.8.0/DiscArchive-Music-1.8.0-Portable-x64.exe) | 双击运行，首次启动需要等待解压 |
-| [安装版 · Setup](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.8.0/DiscArchive-Music-1.8.0-Setup-x64.exe) | 可选安装路径，创建桌面和开始菜单快捷方式 |
+| [免安装版 · Portable](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.8.1/DiscArchive-Music-1.8.1-Portable-x64.exe) | 双击运行，首次启动需要等待解压 |
+| [安装版 · Setup](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.8.1/DiscArchive-Music-1.8.1-Setup-x64.exe) | 可选安装路径，创建桌面和开始菜单快捷方式 |
 
-两个版本均内置播放器和标签编辑组件，无需安装 Node.js。文件校验值见 [v1.8.0 发行页](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.8.0)。
+两个版本均内置播放器和标签编辑组件，无需安装 Node.js。文件校验值见 [v1.8.1 发行页](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.8.1)。
 
-**从旧版升级**　v1.6.1 及更早版本需要手动下载一次。v1.7.0 用户可在右上角「设置 → 版本与更新」检查和下载新版。已开启自动检查的用户会在下次检查时收到提示。更新沿用原有曲库配置。
+**从旧版升级**　v1.6.1 及更早版本需要手动下载一次。v1.7.0 及之后的用户可在右上角「设置 → 版本与更新」检查和下载新版。已开启自动检查的用户会在下次检查时收到提示。更新沿用原有曲库配置。
+
+**安装权限**　安装版更新前会检查原安装目录。如果 Windows 提示需要管理员权限，请核对安装程序并确认。取消授权会停止更新，稍后可以重新打开播放器再试。
 
 **升级提示**　从 v1.6.1 起，保存标签会直接修改歌曲文件，不再自动备份。保存后无法在播放器中撤销。升级不会清理旧备份。
 
@@ -64,6 +66,7 @@
 | [v1.6.1](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.6.1) | 单曲和批量编辑均直接写入原文件，取消自动备份和整首歌的临时副本。写入前核对文件，写入后回读标签并关闭文件。标签组件直接加载随附依赖，减少每次编辑时的磁盘写入。 |
 | [v1.7.0](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.7.0) | 新增设置窗口，集中管理关闭行为、曲库目录和版本更新。支持收起到系统托盘、自动或手动检查新版本、后台下载、签名与文件校验、立即或退出时更新。 |
 | [v1.8.0](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.8.0) | 新增三款可独立选择的动态背景。「自动检查更新」开关移至「版本与更新」。 |
+| [v1.8.1](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.8.1) | 修复仅为当前用户安装、但原目录需要管理员权限时在线更新可能失败的问题。授权检查在移除旧版前进行。 |
 
 **批量编辑提示**　可以从当前歌曲带入艺术家、专辑和封面。只写入勾选的字段和选定的新封面，每首歌的标题、音轨号和歌词都会保留。保存前请核对歌曲和字段清单。
 

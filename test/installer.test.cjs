@@ -55,3 +55,40 @@ test('Windows update survives player exit, replaces portable, passes only the re
     cleanInstallers(root);
     assert.deepEqual(fs.readdirSync(root).filter(name=>name.startsWith('DiscUpdate-')),[])
   })
+
+test('NSIS checks the existing install before removal and propagates consent or cancellation',
+  {skip:process.platform!=='win32',timeout:30000},t=>{
+    const cache=path.join(process.env.LOCALAPPDATA,'electron-builder','Cache');
+    const cachedCompiler=()=>fs.existsSync(cache)&&fs.readdirSync(cache,{recursive:true})
+      .find(f=>/^nsis-[\d.]+[\\/]nsis-[^\\/]+[\\/]makensis\.exe$/i.test(f));
+    const cached=cachedCompiler();
+    const compiler=process.env.MAKENSIS||(cached&&path.join(cache,cached));
+    if(!compiler)return t.skip('Set MAKENSIS or build the Windows packages once to cache NSIS');
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'disc-permissions-'));
+    const exe=path.join(dir,'probe.exe'),target=path.join(dir,'DiscArchive Music.exe');
+    t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200}));
+    const source=path.resolve(__dirname,'../desktop/install-permissions.nsh');
+    execFileSync(compiler,['/V2','/DOUTPUT='+exe,'/DSOURCE='+source,path.join(__dirname,'permissions.nsi')],{windowsHide:true});
+    const run=(env={})=>{
+      const result=require('node:child_process').spawnSync(exe,['/S'],{windowsHide:true,timeout:4000,env:{
+        ...process.env,TEST_DIR:dir,TEST_ORIGINAL:dir,TEST_MACHINE:'0',TEST_ADMIN:'0',
+        TEST_INNER:'0',TEST_UPGRADE:'1',TEST_ERROR:'0',...env
+      }});
+      assert.ifError(result.error);
+      return result.status
+    };
+    assert.equal(run(),0,'no previous installation');
+    fs.writeFileSync(target,'unchanged');
+    assert.equal(run(),0,'ordinary writable directory');
+    fs.chmodSync(target,0o444);
+    try{
+      assert.equal(run(),73,'return elevated child result to the older helper');
+      assert.equal(run({TEST_ERROR:'1223'}),1223,'cancelled by user');
+      assert.equal(run({TEST_ADMIN:'1',TEST_INNER:'1'}),5,'no retry when still denied');
+      assert.equal(run({TEST_MACHINE:'1'}),0,'machine-wide installs use the built-in handler');
+      assert.equal(run({TEST_UPGRADE:'0'}),0,'manual install is unchanged');
+      assert.equal(fs.readFileSync(target,'utf8'),'unchanged')
+    }finally{fs.chmodSync(target,0o666)}
+    assert.equal(run({TEST_ADMIN:'1',TEST_INNER:'1'}),0,'access granted');
+    assert.equal(run({TEST_ADMIN:'1',TEST_INNER:'1',TEST_ORIGINAL:dir+'-other'}),5,'do not change target')
+  });
