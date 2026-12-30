@@ -1,14 +1,17 @@
 'use strict';
-const {app,BrowserWindow,dialog,ipcMain,screen,Menu,Tray,nativeTheme,nativeImage}=require('electron');
+const {app,BrowserWindow,dialog,ipcMain,screen,Menu,Tray,nativeTheme,nativeImage,net,shell}=require('electron');
 const path=require('node:path');
 const fs=require('node:fs');
 const {createPlayer}=require('../player.cjs');
+const {createUpdater,releases}=require('./updates.cjs');
+const {launchInstaller}=require('./installer.cjs');
 
 const name='DiscArchive Music';
 app.setName(name);
 app.setAppUserModelId('local.discarchive.music');
 const stateFile=path.join(app.getPath('userData'),'window.json');
 let win,player,origin,tray;
+let updater,quitting=false,installNow=false;
 let transportState='empty',retryToolbar;
 const icons=new Map();
 
@@ -42,7 +45,7 @@ function updateTrayMenu(){
     {type:'separator'},
     ...mediaControls().map(({label,enabled,click})=>({label,enabled,click})),
     {type:'separator'},
-    {label:'退出播放器',click:()=>win?.close()}
+    {label:'退出播放器',click:()=>quitPlayer()}
   ]))
 }
 function setTransportState(state){
@@ -74,6 +77,33 @@ function activate(){
   if(!win||win.isDestroyed())return;
   if(win.isMinimized())win.restore();
   win.show();win.focus()
+}
+
+function quitPlayer(install=false){
+  if(!win||win.isDestroyed())return;
+  quitting=true;installNow=install;
+  win.close()
+}
+function trusted(event){
+  return !!win&&!win.isDestroyed()&&event.sender===win.webContents&&
+    event.senderFrame===win.webContents.mainFrame&&!!origin&&new URL(event.senderFrame.url).origin===origin
+}
+async function settingsCommand(event,action,value){
+  if(!trusted(event))throw Error('Invalid window');
+  switch(action){
+    case 'get':event.sender.send('disc:preferences',updater.state);break;
+    case 'autoCheck':case 'closeToTray':updater.set(action,value);break;
+    case 'check':void updater.check();break;
+    case 'download':void updater.download();break;
+    case 'cancel':updater.cancel();break;
+    case 'later':updater.later(value);break;
+    case 'install':
+      if(updater.state.phase==='ready')quitPlayer(true);
+      break;
+    case 'release':await shell.openExternal(releases+'/latest');break;
+    default:throw Error('Invalid settings action')
+  }
+  return updater.state
 }
 
 function initialBounds(){
@@ -138,13 +168,11 @@ function publishState(){
   win.webContents.send('disc:state',{maximized:win.isMaximized(),fullscreen:win.isFullScreen()})
 }
 function handleCommand(event,action){
-  if(!win||win.isDestroyed()||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||
-    new URL(event.senderFrame.url).origin!==origin)return;
+  if(!trusted(event))return;
   switch(action){
     case 'ready': publishState();break;
     case 'media:empty':case 'media:paused':case 'media:playing':
       setTransportState(action.slice(6));break;
-    case 'tray':hideToTray();break;
     case 'minimize':win.minimize();break;
     case 'maximize':
       if(win.isFullScreen())win.setFullScreen(false);
@@ -169,6 +197,16 @@ async function start(){
   });
   roundWindow(win);
   const contents=win.webContents;
+  updater=createUpdater({
+    version:app.getVersion(),folder:path.join(app.getPath('userData'),'updater'),
+    portable:app.isPackaged?process.env.PORTABLE_EXECUTABLE_FILE:undefined,packaged:app.isPackaged,
+    fetch:(url,options)=>net.fetch(url,options),
+    publish:state=>{if(!contents.isDestroyed())contents.send('disc:preferences',state)},
+    notify:version=>{
+      if(!contents.isDestroyed())contents.send('disc:update-found',version);
+      if(tray&&!tray.isDestroyed())tray.setToolTip(name+' · 发现新版本 v'+version)
+    }
+  });
   contents.setWindowOpenHandler(()=>({action:'deny'}));
   contents.on('will-navigate',e=>e.preventDefault());
   contents.on('will-redirect',e=>e.preventDefault());
@@ -176,7 +214,8 @@ async function start(){
     if(!win.isVisible())activate();
     const answer=dialog.showMessageBoxSync(win,{type:'question',title:name,message:'标签还有未保存的修改，确定退出吗？',
       buttons:['继续编辑','放弃修改并退出'],defaultId:0,cancelId:0,noLink:true});
-    if(answer===1)event.preventDefault()
+    if(answer===1)event.preventDefault();
+    else quitting=installNow=false
   });
   const refreshToolbar=()=>updateThumbnail();
   contents.on('did-start-navigation',({isMainFrame,isSameDocument})=>{
@@ -185,9 +224,15 @@ async function start(){
   win.on('show',()=>{removeTray();refreshToolbar()});
   win.on('restore',refreshToolbar);
   nativeTheme.on('updated',refreshToolbar);
+  app.on('before-quit',()=>{quitting=true});
+  win.on('query-session-end',()=>{quitting=true});
   win.on('close',event=>{
+    if(!quitting&&updater.state.closeToTray){
+      event.preventDefault();hideToTray();return
+    }
     if(player?.savingTags){
       event.preventDefault();
+      quitting=installNow=false;
       if(!win.isVisible())activate();
       dialog.showMessageBox(win,{type:'info',title:name,message:'正在保存歌曲标签，请稍后再关闭。'});
       return
@@ -195,28 +240,38 @@ async function start(){
     rememberBounds()
   });
   ipcMain.on('disc:window',handleCommand);
+  ipcMain.handle('disc:settings',settingsCommand);
   for(const type of ['maximize','unmaximize','enter-full-screen','leave-full-screen','restore'])win.on(type,publishState);
   win.once('ready-to-show',()=>{
     if(maximized)win.maximize();
     win.show()
   });
-  win.on('closed',()=>{
+  win.on('closed',async()=>{
     clearTimeout(retryToolbar);
     nativeTheme.removeListener('updated',refreshToolbar);
     removeTray();
     ipcMain.removeListener('disc:window',handleCommand);
+    ipcMain.removeHandler('disc:settings');
     win=null;
     player?.server.close();player?.server.closeAllConnections();
+    const update=await updater.stop(installNow);
+    if(update){
+      try{await launchInstaller(update,installNow)}
+      catch{dialog.showErrorBox(name,'无法启动更新程序，请从 GitHub 发布页手动更新。')}
+    }
     app.quit()
   });
   player=createPlayer(undefined,{chooseFolder});
   const {address}=await player.start();
   origin=new URL(address).origin;
-  await contents.loadURL(address)
+  await contents.loadURL(address);
+  updater.start()
 }
 
 if(!app.requestSingleInstanceLock())app.quit();
 else{
+  // Wait for the close handler to hand off any explicitly requested update.
+  app.on('window-all-closed',()=>{});
   app.on('second-instance',activate);
   app.whenReady().then(start).catch(err=>{
     dialog.showErrorBox(name,'无法启动本地音乐播放器。\n'+err.message);

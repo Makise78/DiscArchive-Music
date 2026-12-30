@@ -1,7 +1,7 @@
 {
   "name": "discarchive-music",
   "productName": "DiscArchive Music",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "type": "module",
   "private": true,
   "description": "DiscArchive Music · 本地音乐播放器",
@@ -11,6 +11,7 @@
     "icon": "node desktop/icon.cjs",
     "start": "electron .",
     "test": "node --test test/*.test.cjs",
+    "update:manifest": "node tools/sign-release.cjs",
     "dist": "npm run icon && electron-builder --win --x64 --publish never"
   },
   "dependencies": {
@@ -28,6 +29,9 @@
     "files": [
       "desktop/main.cjs",
       "desktop/preload.cjs",
+      "desktop/updates.cjs",
+      "desktop/installer.cjs",
+      "desktop/update-public.json",
       "desktop/disc.ico",
       "desktop/controls/*.png",
       "site/**/*",

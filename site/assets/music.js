@@ -3,6 +3,7 @@ import {createTagEditor} from './tags.js';
 import {createDiscDrag} from './disc-drag.js';
 import {createPlayOrder} from './play-order.js';
 import {groupFolders,folderTree} from './folder-groups.js';
+import {createPreferences} from './preferences.js';
 
 // The Original player's Demon Nights profile keeps the bar usable during analysis.
 const defaultWave=[93,70,79,80,76,93,69,84,76,75,87,65,88,69,77,77,
@@ -304,10 +305,12 @@ export function createDeck(React) {
   paths.search='M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6';
   paths.close='M6 6l12 12M18 6 6 18';
   paths.plus='M5 12h14M12 5v14';
+  paths.options='M3 7h5m4 0h9M3 17h9m4 0h5M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M16 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0';
   paths.chevron='M9 5l7 7-7 7';
   paths.edit='M15 5l4 4m-3-5 1.2-1.2a2 2 0 0 1 2.8 0l1.2 1.2a2 2 0 0 1 0 2.8L8 20l-5 1 1-5z';
   paths.disc='M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0M14.5 12a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0M6 11a6 6 0 0 1 5-5m7 7a6 6 0 0 1-5 5';
   const TagEditor=createTagEditor(React,icon,commitTags,useMatches);
+  const Preferences=createPreferences(React,icon,toast);
   function openSearch(){
     const field=document.getElementById('music-query');
     if(field){field.focus();field.select()}
@@ -474,14 +477,14 @@ export function createDeck(React) {
   function FolderButton({empty=false}){
     return h('button',{type:'button',className:empty?'music-empty-folder':'stage-h-item muted music-folder',
       'aria-label':'设置曲库目录','aria-haspopup':'dialog',title:'设置曲库目录'+(latest?.folder?' · '+directoryLabel(latest):''),
-      onClick:()=>openSettings()},icon('folder',17),h('span',null,empty?'选择曲库目录':'目录'))
+      onClick:()=>openSettings()},icon('folder',17),h('span',null,empty?(window.discSettings?'设置曲库目录':'选择曲库目录'):'目录'))
   }
   function Sync(){
     return h(React.Fragment,null,
       h('button',{type:'button',className:'stage-h-item muted music-search-button',title:'搜索曲库 (Ctrl+K)',
         'aria-label':'搜索曲库','aria-keyshortcuts':'Control+k Meta+k /','aria-haspopup':'dialog',onClick:openSearch},
         icon('search',17),h('span',null,'搜索')),
-      h(FolderButton),
+      !window.discSettings&&h(FolderButton),
       h('button',{type:'button',className:'stage-h-item muted music-tag-button',title:'编辑音乐标签',
         'aria-label':'编辑音乐标签','aria-haspopup':'dialog',onClick:()=>openEditor((view?.detail?view.song:current)||view?.song||latest?.tracks[0])},
         icon('edit',16),h('span',null,'标签')),
@@ -489,13 +492,16 @@ export function createDeck(React) {
   }
   function FolderSettings(){
     const dialog=React.useRef(null),rows=React.useRef(null);
+    const [tab,setTab]=useState('folders');
     const [folders,setFolders]=useState([]),[recursive,setRecursive]=useState(false);
     const [busy,setBusy]=useState(''),[error,setError]=useState('');
     useLayoutEffect(()=>{
-      openSettings=()=>{
+      openSettings=(page='folders')=>{
+        if(!dialog.current||document.querySelector('dialog[open]'))return;
+        setTab(page);
         setFolders(latest?.folders||[]);setRecursive(!!latest?.recursive);setError('');
         dialog.current.showModal();
-        rows.current.scrollTop=0
+        if(rows.current)rows.current.scrollTop=0
       };
       return ()=>{openSettings=null}
     },[]);
@@ -531,9 +537,7 @@ export function createDeck(React) {
       finally{setBusy('')}
     }
     const ready=folders.length>0&&folders.every(p=>p.trim());
-    return h('dialog',{ref:dialog,className:'music-settings','aria-labelledby':'music-settings-title',
-      onKeyDown:e=>e.stopPropagation(),onCancel:e=>{if(busy)e.preventDefault()}},
-      h('form',{onSubmit:e=>{e.preventDefault();if(ready)request('settings')}},
+    const form=h('form',{onSubmit:e=>{e.preventDefault();if(ready)request('settings')}},
         h('div',{className:'music-settings-heading'},
           h('h2',{id:'music-settings-title'},'曲库目录'),
           h('span',null,folders.filter(p=>p.trim()).length+' 个文件夹')),
@@ -559,7 +563,12 @@ export function createDeck(React) {
         error&&h('p',{role:'alert'},error),
         h('div',{className:'music-settings-actions'},
           h('button',{type:'button',disabled:!!busy,onClick:()=>dialog.current.close()},'取消'),
-          h('button',{type:'submit',disabled:!!busy||!ready},busy==='settings'?'正在扫描…':'保存并扫描'))))
+          h('button',{type:'submit',disabled:!!busy||!ready},busy==='settings'?'正在扫描…':'保存并扫描')));
+    const settings=window.discSettings;
+    return h('dialog',{ref:dialog,className:'music-settings'+(settings?' preferences':''),
+      'aria-labelledby':settings?'pref-heading':'music-settings-title',
+      onKeyDown:e=>e.stopPropagation(),onCancel:e=>{if(busy)e.preventDefault()}},
+      settings?h(Preferences,{tab,setTab,busy,open:page=>openSettings?.(page),close:()=>dialog.current.close()},form):form)
   }
   function Now({song}){
     useAudio();

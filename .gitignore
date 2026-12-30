@@ -20,6 +20,8 @@ test/tag-test-*/
 !.env.example
 .npmrc
 *.key
+*.dpapi
+*.private.json
 *.pem
 *.p12
 *.pfx
