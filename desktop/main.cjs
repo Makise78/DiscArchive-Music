@@ -92,7 +92,8 @@ async function settingsCommand(event,action,value){
   if(!trusted(event))throw Error('Invalid window');
   switch(action){
     case 'get':event.sender.send('disc:preferences',updater.state);break;
-    case 'autoCheck':case 'closeToTray':updater.set(action,value);break;
+    case 'autoCheck':case 'closeToTray':case 'backgroundEnabled':case 'background':
+      updater.set(action,value);break;
     case 'check':void updater.check();break;
     case 'download':void updater.download();break;
     case 'cancel':updater.cancel();break;

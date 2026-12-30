@@ -23,8 +23,11 @@ function verifyManifest({payload,signature},kind,publicKey=key){
   const name='DiscArchive-Music-'+version+'-'+kind+'-x64.exe';
   return {version,notes,size:file.size,sha256:file.sha256,url:releases+'/download/v'+version+'/'+name}
 }
+const backgrounds=['aurora','snow','stars'];
 function preferences(data){
-  return {closeToTray:data?.closeToTray===true,autoCheck:data?.autoCheck!==false}
+  return {closeToTray:data?.closeToTray===true,autoCheck:data?.autoCheck!==false,
+    backgroundEnabled:data?.backgroundEnabled===true,
+    background:backgrounds.includes(data?.background)?data.background:'aurora'}
 }
 function createUpdater({version,folder,portable,packaged,fetch,publish,notify=()=>{},publicKey=key}){
   const kind=portable?'Portable':'Setup';
@@ -43,8 +46,13 @@ function createUpdater({version,folder,portable,packaged,fetch,publish,notify=()
       checkTimer=setTimeout(async()=>{await check(true);schedule()},delay)
   }
   function set(name,value){
-    if(!['closeToTray','autoCheck'].includes(name)||typeof value!=='boolean')throw Error('invalid preference');
-    const next={...preferences(state),[name]:value};
+    const next=preferences(state);
+    if(name==='background'&&backgrounds.includes(value)){
+      next.background=value;
+      next.backgroundEnabled=true
+    }else if(['closeToTray','autoCheck','backgroundEnabled'].includes(name)&&typeof value==='boolean'){
+      next[name]=value
+    }else throw Error('invalid preference');
     fs.mkdirSync(folder,{recursive:true});
     const tmp=prefFile+'.tmp';
     fs.writeFileSync(tmp,JSON.stringify(next));

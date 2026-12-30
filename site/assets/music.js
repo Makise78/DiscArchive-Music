@@ -3,7 +3,7 @@ import {createTagEditor} from './tags.js';
 import {createDiscDrag} from './disc-drag.js';
 import {createPlayOrder} from './play-order.js';
 import {groupFolders,folderTree} from './folder-groups.js';
-import {createPreferences} from './preferences.js';
+import {createPreferences,createBackground} from './preferences.js';
 
 // The Original player's Demon Nights profile keeps the bar usable during analysis.
 const defaultWave=[93,70,79,80,76,93,69,84,76,75,87,65,88,69,77,77,
@@ -244,6 +244,7 @@ export function createDeck(React) {
   }
   function Library({stage}){
     const [list,setList]=useState(null);
+    const [background,setBackground]=useState(null);
     const [editing,setEditing]=useState(null);
     useLayoutEffect(()=>{openEditor=setEditing;return ()=>{openEditor=null}},[]);
     useEffect(()=>{
@@ -251,13 +252,13 @@ export function createDeck(React) {
       return()=>{apply=null}
     },[]);
     const empty=!list?.tracks?.length;
-    return h(React.Fragment,null,empty?h('div',{className:'music-empty'},
+    return h(React.Fragment,null,background&&h(Background,{style:background}),empty?h('div',{className:'music-empty'},
       h('strong',null,'DISC™'),h('div',null,h('span',{className:'music-mono'},directoryLabel(list)||'LOCAL MUSIC'),
       h('h1',null,!list?'正在读取曲库':list.needsScan?'准备好你的曲库':list.problem||'暂无歌曲'),
       list&&h('p',null,list.problem?'检查文件夹连接，或选择其他曲库目录。':'扫描一次建立曲库。添加或移除歌曲后，点击扫描更新。'),
       list&&h('div',{className:'music-empty-actions'},
         h('button',{className:'music-empty-scan',onClick:()=>readLibrary(true)},icon('sync',16),'扫描曲库'),h(FolderButton,{empty:true})))):h(stage,{key:list.stageKey,tracks:list.active.songs}),
-      h(FolderSettings),editing&&h(TagEditor,{key:editing.id,song:editing,songs:list.tracks,selectSong:setEditing,close:()=>setEditing(null)}),h(Notice))
+      h(FolderSettings,{setBackground}),editing&&h(TagEditor,{key:editing.id,song:editing,songs:list.tracks,selectSong:setEditing,close:()=>setEditing(null)}),h(Notice))
   }
   function Notice(){useAudio();return message?h('div',{role:'status',className:'music-toast'},message):null}
   const paths={play:'M8 5v14l12-7z',pause:'M6 5h4v14H6zm8 0h4v14h-4z',prev:'M5 5h2v14H5zm14 0v14L8 12z',next:'M17 5h2v14h-2zM5 5v14l11-7z',sound:'M3 9h4l5-4v14l-5-4H3z M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14',mute:'M3 9h4l5-4v14l-5-4H3z M16 9l6 6 M22 9l-6 6',sync:'M20 4v6h-6M4 20v-6h6M20 10A8 8 0 0 0 6 6M4 14a8 8 0 0 0 14 4',back:'M20 12H4m7-7-7 7 7 7'};
@@ -306,11 +307,13 @@ export function createDeck(React) {
   paths.close='M6 6l12 12M18 6 6 18';
   paths.plus='M5 12h14M12 5v14';
   paths.options='M3 7h5m4 0h9M3 17h9m4 0h5M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M16 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0';
+  paths.landscape='M5 3.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2ZM3 17l5-5 4 4 4-6 5 6M10 8.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z';
   paths.chevron='M9 5l7 7-7 7';
   paths.edit='M15 5l4 4m-3-5 1.2-1.2a2 2 0 0 1 2.8 0l1.2 1.2a2 2 0 0 1 0 2.8L8 20l-5 1 1-5z';
   paths.disc='M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0M14.5 12a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0M6 11a6 6 0 0 1 5-5m7 7a6 6 0 0 1-5 5';
   const TagEditor=createTagEditor(React,icon,commitTags,useMatches);
   const Preferences=createPreferences(React,icon,toast);
+  const Background=createBackground(React,toast);
   function openSearch(){
     const field=document.getElementById('music-query');
     if(field){field.focus();field.select()}
@@ -490,7 +493,7 @@ export function createDeck(React) {
         icon('edit',16),h('span',null,'标签')),
       button('扫描曲库',()=>readLibrary(true),icon('sync',16),'stage-h-item muted music-sync'))
   }
-  function FolderSettings(){
+  function FolderSettings({setBackground}){
     const dialog=React.useRef(null),rows=React.useRef(null);
     const [tab,setTab]=useState('folders');
     const [folders,setFolders]=useState([]),[recursive,setRecursive]=useState(false);
@@ -568,7 +571,7 @@ export function createDeck(React) {
     return h('dialog',{ref:dialog,className:'music-settings'+(settings?' preferences':''),
       'aria-labelledby':settings?'pref-heading':'music-settings-title',
       onKeyDown:e=>e.stopPropagation(),onCancel:e=>{if(busy)e.preventDefault()}},
-      settings?h(Preferences,{tab,setTab,busy,open:page=>openSettings?.(page),close:()=>dialog.current.close()},form):form)
+      settings?h(Preferences,{tab,setTab,busy,setBackground,open:page=>openSettings?.(page),close:()=>dialog.current.close()},form):form)
   }
   function Now({song}){
     useAudio();

@@ -1,7 +1,35 @@
+const styles=[['aurora','极光'],['snow','飘雪'],['stars','星光']];
+
+// Only the selected silent loop is mounted. The audio player and 3D renderer stay independent.
+export function createBackground(React,toast){
+  return function Background({style}){
+    const ref=React.useRef(null);
+    React.useEffect(()=>{
+      const video=ref.current;
+      const sync=()=>{
+        if(document.hidden)video.pause();
+        else video.play().catch(err=>{
+          if(err.name!=='AbortError'&&video.isConnected)toast('动态背景无法播放，请尝试其他样式。')
+        })
+      };
+      document.addEventListener('visibilitychange',sync);
+      sync();
+      return ()=>{
+        document.removeEventListener('visibilitychange',sync);
+        video.pause()
+      }
+    },[style]);
+    return React.createElement('div',{className:'music-background','aria-hidden':true},
+      React.createElement('video',{key:style,ref,src:'/assets/sky-'+style+'.mp4',loop:true,muted:true,
+        playsInline:true,disablePictureInPicture:true,disableRemotePlayback:true,tabIndex:-1}))
+  }
+}
+
 // The native bridge is only present in the desktop build. Keep folder editing in the local player.
 export function createPreferences(React,icon,toast){
   const {createElement:h,useState,useRef,useLayoutEffect}=React;
-  const pages=[['general','常规','options'],['folders','曲库目录','folder'],['updates','版本与更新','sync']];
+  const pages=[['general','常规','options'],['folders','曲库目录','folder'],
+    ['appearance','背景外观','landscape'],['updates','版本与更新','sync']];
   const api=window.discSettings;
   const versionType={Portable:'免安装版',Setup:'安装版',Dev:'开发版'};
   const button=(label,handler,props={})=>h('button',{type:'button',onClick:handler,...props},label);
@@ -16,10 +44,22 @@ export function createPreferences(React,icon,toast){
         h('input',{type:'radio',name:'window-close',checked:state.closeToTray===value,
           onChange:()=>send('closeToTray',value)}),copy(title,note)))),
       h('div',{className:'pref-hint'},icon('disc',18),
-        h('p',null,'右键点击托盘图标，可以切歌、暂停播放或退出播放器。')),
+        h('p',null,'右键点击托盘图标，可以切歌、暂停播放或退出播放器。')))
+  }
+  function Appearance({state,send}){
+    const {background,backgroundEnabled}=state;
+    return h('div',{className:'pref-appearance'},
       h('div',{className:'pref-toggle'},
-        copy('自动检查更新','启动时检查，之后每 12 小时检查一次。仅在确认后下载。'),
-        button(null,()=>send('autoCheck',!state.autoCheck),{role:'switch','aria-label':'自动检查更新','aria-checked':state.autoCheck})))
+        copy('动态背景','在曲库和播放页显示，最小化或收起到托盘时暂停。'),
+        button(null,()=>send('backgroundEnabled',!backgroundEnabled),
+          {role:'switch','aria-label':'动态背景','aria-checked':backgroundEnabled})),
+      h('h3',null,'背景样式'),
+      h('div',{className:'pref-styles',role:'group','aria-label':'背景样式'},
+        styles.map(([id,label])=>button(h(React.Fragment,null,
+          h('img',{src:'/assets/sky-'+id+'.webp',alt:'',draggable:false}),
+          h('span',null,label,background===id&&icon('check',16))),
+          ()=>send('background',id),{key:id,'aria-pressed':background===id}))),
+      h('p',null,backgroundEnabled?'关闭动态背景后会保留当前样式。':'选择任一样式即可开启动态背景。'))
   }
   function Updates({state,send}){
     const {phase,percent,release,checkedAt,message,onExit,kind}=state;
@@ -32,6 +72,9 @@ export function createPreferences(React,icon,toast){
     return h('div',{className:'pref-updates'},
       h('div',{className:'pref-product'},icon('disc',44),
         copy('DiscArchive Music','v'+state.version+'  ·  '+versionType[kind]+'  ·  Windows x64')),
+      h('div',{className:'pref-toggle'},
+        copy('自动检查更新','启动时检查，之后每 12 小时检查一次。仅在确认后下载。'),
+        button(null,()=>send('autoCheck',!state.autoCheck),{role:'switch','aria-label':'自动检查更新','aria-checked':state.autoCheck})),
       h('div',{'aria-live':'polite',className:'pref-state'},
         h('strong',null,status[phase]),
         release?h('small',null,phase==='available'?'':'v'+release.version+'  ·  ',(release.size/1048576).toFixed(1)+' MB'):
@@ -51,10 +94,13 @@ export function createPreferences(React,icon,toast){
           button(phase==='checking'?'检查中…':'检查更新',()=>send('check'),{disabled:phase==='checking',className:release?'':'pref-primary'}),
           release&&kind!=='Dev'&&button('下载更新',()=>send('download'),{className:'pref-primary'}))))
   }
-  return function Preferences({tab,setTab,busy,open,close,children}){
+  return function Preferences({tab,setTab,busy,open,close,setBackground,children}){
     const [state,setState]=useState(null),[error,setError]=useState('');
     const latestOpen=useRef(open);
     latestOpen.current=open;
+    useLayoutEffect(()=>{
+      setBackground(state?.backgroundEnabled?state.background:null)
+    },[state?.backgroundEnabled,state?.background,setBackground]);
     async function send(action,value){
       setError('');
       try{const snapshot=await api.request(action,value);if(action==='get')setState(snapshot)}
@@ -75,8 +121,8 @@ export function createPreferences(React,icon,toast){
       h('section',{key:tab,className:'pref-panel'},
         button(icon('close',18),close,{'aria-label':'关闭设置',className:'pref-close',disabled:!!busy}),
         tab==='folders'?children:h(React.Fragment,null,
-          h('h2',null,tab==='general'?'常规':'版本与更新'),
-          state?h(tab==='general'?General:Updates,{state,send}):!error&&h('p',null,'读取设置中…'),
+          h('h2',null,pages.find(([id])=>id===tab)[1]),
+          state?h({general:General,appearance:Appearance,updates:Updates}[tab],{state,send}):!error&&h('p',null,'读取设置中…'),
           error&&h('p',{role:'alert'},error))))
   }
 }

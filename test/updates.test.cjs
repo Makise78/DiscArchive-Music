@@ -39,7 +39,7 @@ test('release must be signed, valid and match the selected package',()=>{
 });
 test('close behavior and automatic check preferences persist independently',async t=>{
   const {client,opts}=fixture(t);
-  assert.deepEqual(preferences(null),{closeToTray:false,autoCheck:true});
+  assert.deepEqual(preferences(null),{closeToTray:false,autoCheck:true,backgroundEnabled:false,background:'aurora'});
   client.set('closeToTray',true);client.set('autoCheck',false);
   assert.throws(()=>client.set('autoCheck','yes'));
   assert.throws(()=>client.set('url',true));
@@ -48,6 +48,28 @@ test('close behavior and automatic check preferences persist independently',asyn
   await next.check(true);assert.equal(next.state.phase,'idle');
   await next.check();assert.equal(next.state.phase,'available');
   await client.stop();await next.stop()
+});
+test('appearance is opt-in, exclusive and remembered independently of update settings',async t=>{
+  const {client,opts}=fixture(t);
+  assert.deepEqual(preferences({autoCheck:false,closeToTray:true}),{
+    closeToTray:true,autoCheck:false,background:'aurora',backgroundEnabled:false
+  });
+  assert.equal(preferences({background:'other'}).background,'aurora');
+  assert.throws(()=>client.set('background','combined'));
+  assert.throws(()=>client.set('backgroundEnabled',1));
+  for(const style of ['aurora','snow','stars']){
+    client.set('background',style);
+    assert.equal(client.state.background,style);
+    assert.equal(client.state.backgroundEnabled,true);
+  }
+  client.set('backgroundEnabled',false);
+  client.set('autoCheck',false);
+  const restored=createUpdater(opts);
+  assert.equal(restored.state.backgroundEnabled,false);
+  restored.set('backgroundEnabled',true);
+  assert.equal(restored.state.background,'stars');
+  assert.equal(restored.state.autoCheck,false);
+  await client.stop();await restored.stop()
 });
 for(const kind of ['Setup','Portable'])test(kind+' checks first, downloads only on request, hands off verified files',async t=>{
   const {client,urls,notices,opts,events}=fixture(t,{portable:kind==='Portable'});

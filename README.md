@@ -8,16 +8,16 @@
 
 [![Wave 视图中沿波浪排列的 3D 唱片盒和底部播放控件](docs/screenshots/wave.png)](docs/screenshots/wave.png)
 
-## 下载 v1.7.0
+## 下载 v1.8.0
 
 | Windows x64 | 使用方式 |
 | --- | --- |
-| [免安装版 · Portable](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.7.0/DiscArchive-Music-1.7.0-Portable-x64.exe) | 双击运行，首次启动需要等待解压 |
-| [安装版 · Setup](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.7.0/DiscArchive-Music-1.7.0-Setup-x64.exe) | 可选安装路径，创建桌面和开始菜单快捷方式 |
+| [免安装版 · Portable](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.8.0/DiscArchive-Music-1.8.0-Portable-x64.exe) | 双击运行，首次启动需要等待解压 |
+| [安装版 · Setup](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.8.0/DiscArchive-Music-1.8.0-Setup-x64.exe) | 可选安装路径，创建桌面和开始菜单快捷方式 |
 
-两个版本均内置播放器和标签编辑组件，无需安装 Node.js。文件校验值见 [v1.7.0 发行页](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.7.0)。
+两个版本均内置播放器和标签编辑组件，无需安装 Node.js。文件校验值见 [v1.8.0 发行页](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.8.0)。
 
-**从旧版升级**　v1.6.1 及更早版本需要手动下载一次。使用 v1.7.0 后，可在右上角「设置 → 版本与更新」检查和下载新版。更新沿用原有曲库配置。
+**从旧版升级**　v1.6.1 及更早版本需要手动下载一次。v1.7.0 用户可在右上角「设置 → 版本与更新」检查和下载新版。已开启自动检查的用户会在下次检查时收到提示。更新沿用原有曲库配置。
 
 **升级提示**　从 v1.6.1 起，保存标签会直接修改歌曲文件，不再自动备份。保存后无法在播放器中撤销。升级不会清理旧备份。
 
@@ -27,9 +27,10 @@
 
 - **常规**　点击窗口右上角的 × 默认退出播放器。选择「收起到系统托盘」可在后台继续播放，单击托盘图标恢复，右键可退出。
 - **曲库目录**　添加或移除音乐文件夹，设置是否扫描子文件夹。曲库仍由用户手动扫描。
-- **版本与更新**　默认在启动时和运行期间每 12 小时检查 GitHub 正式版。发现新版时齿轮会显示红点。确认后才下载，可选择立即重启更新或退出时更新。自动检查可在「常规」关闭。
+- **背景外观**　在「极光」「飘雪」「星光」中任选一种。默认关闭，重启后记住开关和样式。最小化或收起到托盘时暂停背景动画。
+- **版本与更新**　默认在启动时和运行期间每 12 小时检查 GitHub 正式版。发现新版时齿轮会显示红点。确认后才下载，可选择立即重启更新或退出时更新。自动检查可在本页关闭。
 
-[![设置窗口中的关闭行为和自动检查更新开关](docs/screenshots/settings.png)](docs/screenshots/settings.png)
+[![设置窗口中的动态背景选项](docs/screenshots/appearance.png)](docs/screenshots/appearance.png)
 
 ## 界面预览
 
@@ -62,6 +63,7 @@
 | [v1.6.0](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.6.0) | 单曲保存后停留在当前标签页。支持跨目录多选、整文件夹选择和全选搜索结果，可批量修改艺术家、专辑、专辑艺术家、年份或日期、流派、作曲及封面。写入前可核对清单，写入时显示进度，失败项可单独重试。 |
 | [v1.6.1](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.6.1) | 单曲和批量编辑均直接写入原文件，取消自动备份和整首歌的临时副本。写入前核对文件，写入后回读标签并关闭文件。标签组件直接加载随附依赖，减少每次编辑时的磁盘写入。 |
 | [v1.7.0](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.7.0) | 新增设置窗口，集中管理关闭行为、曲库目录和版本更新。支持收起到系统托盘、自动或手动检查新版本、后台下载、签名与文件校验、立即或退出时更新。 |
+| [v1.8.0](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.8.0) | 新增三款可独立选择的动态背景。「自动检查更新」开关移至「版本与更新」。 |
 
 **批量编辑提示**　可以从当前歌曲带入艺术家、专辑和封面。只写入勾选的字段和选定的新封面，每首歌的标题、音轨号和歌词都会保留。保存前请核对歌曲和字段清单。
 
