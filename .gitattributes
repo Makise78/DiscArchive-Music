@@ -6,7 +6,6 @@ tagger/_internal/** binary
 *.png binary
 *.jpg binary
 *.webp binary
-*.mp4 binary
 *.glb binary
 *.hdr binary
 *.woff binary

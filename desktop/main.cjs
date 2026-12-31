@@ -11,7 +11,7 @@ app.setName(name);
 app.setAppUserModelId('local.discarchive.music');
 const stateFile=path.join(app.getPath('userData'),'window.json');
 let win,player,origin,tray;
-let updater,quitting=false,installNow=false;
+let updater,installNow=false;
 let transportState='empty',retryToolbar;
 const icons=new Map();
 
@@ -63,7 +63,7 @@ function hideToTray(){
   if(tray||!win?.isVisible())return;
   try{
     tray=new Tray(path.join(__dirname,'disc.ico'));
-    tray.setToolTip(name+' · 单击恢复窗口');
+    tray.setToolTip(name+(updater.state.release?' · 发现新版本 v'+updater.state.release.version:' · 单击恢复窗口'));
     tray.on('click',activate);
     updateTrayMenu();
     win.hide()
@@ -81,19 +81,18 @@ function activate(){
 
 function quitPlayer(install=false){
   if(!win||win.isDestroyed())return;
-  quitting=true;installNow=install;
+  installNow=install;
   win.close()
 }
 function trusted(event){
   return !!win&&!win.isDestroyed()&&event.sender===win.webContents&&
     event.senderFrame===win.webContents.mainFrame&&!!origin&&new URL(event.senderFrame.url).origin===origin
 }
-async function settingsCommand(event,action,value){
+async function updateCommand(event,action,value){
   if(!trusted(event))throw Error('Invalid window');
   switch(action){
-    case 'get':event.sender.send('disc:preferences',updater.state);break;
-    case 'autoCheck':case 'closeToTray':case 'backgroundEnabled':case 'background':
-      updater.set(action,value);break;
+    case 'get':break;
+    case 'autoCheck':updater.set(action,value);break;
     case 'check':void updater.check();break;
     case 'download':void updater.download();break;
     case 'cancel':updater.cancel();break;
@@ -102,7 +101,7 @@ async function settingsCommand(event,action,value){
       if(updater.state.phase==='ready')quitPlayer(true);
       break;
     case 'release':await shell.openExternal(releases+'/latest');break;
-    default:throw Error('Invalid settings action')
+    default:throw Error('Invalid update action')
   }
   return updater.state
 }
@@ -174,6 +173,7 @@ function handleCommand(event,action){
     case 'ready': publishState();break;
     case 'media:empty':case 'media:paused':case 'media:playing':
       setTransportState(action.slice(6));break;
+    case 'tray':hideToTray();break;
     case 'minimize':win.minimize();break;
     case 'maximize':
       if(win.isFullScreen())win.setFullScreen(false);
@@ -204,9 +204,8 @@ async function start(){
     version:app.getVersion(),folder:updateFolder,
     portable:app.isPackaged?process.env.PORTABLE_EXECUTABLE_FILE:undefined,packaged:app.isPackaged,
     fetch:(url,options)=>net.fetch(url,options),
-    publish:state=>{if(!contents.isDestroyed())contents.send('disc:preferences',state)},
+    publish:state=>{if(!contents.isDestroyed())contents.send('disc:update-state',state)},
     notify:version=>{
-      if(!contents.isDestroyed())contents.send('disc:update-found',version);
       if(tray&&!tray.isDestroyed())tray.setToolTip(name+' · 发现新版本 v'+version)
     }
   });
@@ -218,7 +217,7 @@ async function start(){
     const answer=dialog.showMessageBoxSync(win,{type:'question',title:name,message:'标签还有未保存的修改，确定退出吗？',
       buttons:['继续编辑','放弃修改并退出'],defaultId:0,cancelId:0,noLink:true});
     if(answer===1)event.preventDefault();
-    else quitting=installNow=false
+    else installNow=false
   });
   const refreshToolbar=()=>updateThumbnail();
   contents.on('did-start-navigation',({isMainFrame,isSameDocument})=>{
@@ -227,15 +226,10 @@ async function start(){
   win.on('show',()=>{removeTray();refreshToolbar()});
   win.on('restore',refreshToolbar);
   nativeTheme.on('updated',refreshToolbar);
-  app.on('before-quit',()=>{quitting=true});
-  win.on('query-session-end',()=>{quitting=true});
   win.on('close',event=>{
-    if(!quitting&&updater.state.closeToTray){
-      event.preventDefault();hideToTray();return
-    }
     if(player?.savingTags){
       event.preventDefault();
-      quitting=installNow=false;
+      installNow=false;
       if(!win.isVisible())activate();
       dialog.showMessageBox(win,{type:'info',title:name,message:'正在保存歌曲标签，请稍后再关闭。'});
       return
@@ -243,7 +237,7 @@ async function start(){
     rememberBounds()
   });
   ipcMain.on('disc:window',handleCommand);
-  ipcMain.handle('disc:settings',settingsCommand);
+  ipcMain.handle('disc:updates',updateCommand);
   for(const type of ['maximize','unmaximize','enter-full-screen','leave-full-screen','restore'])win.on(type,publishState);
   win.once('ready-to-show',()=>{
     if(maximized)win.maximize();
@@ -254,7 +248,7 @@ async function start(){
     nativeTheme.removeListener('updated',refreshToolbar);
     removeTray();
     ipcMain.removeListener('disc:window',handleCommand);
-    ipcMain.removeHandler('disc:settings');
+    ipcMain.removeHandler('disc:updates');
     win=null;
     player?.server.close();player?.server.closeAllConnections();
     const update=await updater.stop(installNow);

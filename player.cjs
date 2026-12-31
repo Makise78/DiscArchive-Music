@@ -8,7 +8,7 @@ const {findLyrics}=require('./online-lyrics.cjs');
 const {settingsFile,readSettings,saveSettings,folderList,pathKey,pickFolder}=require('./library-settings.cjs');
 const root=path.resolve(__dirname,'site');
 const defaultMusic=process.env.DISC_MUSIC_DIR||'H:\\音乐';
-const mime={css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8',html:'text/html; charset=utf-8',jpg:'image/jpeg',png:'image/png',svg:'image/svg+xml',webp:'image/webp',mp4:'video/mp4',woff:'font/woff',woff2:'font/woff2',ttf:'font/ttf',glb:'model/gltf-binary',hdr:'application/octet-stream',json:'application/json'};
+const mime={css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8',html:'text/html; charset=utf-8',jpg:'image/jpeg',png:'image/png',svg:'image/svg+xml',webp:'image/webp',woff:'font/woff',woff2:'font/woff2',ttf:'font/ttf',glb:'model/gltf-binary',hdr:'application/octet-stream',json:'application/json'};
 const hash=str=>createHash('sha256').update(str).digest('hex').slice(0,24);
 const clock=sec=>sec?Math.floor(sec/60)+':'+String(Math.floor(sec)%60).padStart(2,'0'):'—';
 const sort=new Intl.Collator('zh-CN',{numeric:true,sensitivity:'base'});
@@ -361,18 +361,7 @@ function createPlayer(dir,{configFile=settingsFile,chooseFolder=pickFolder,looku
       else return send(404);
       const type=mime[path.extname(relative).slice(1)];if(!type)return send(404);
       if(relative!=='index.html')res.setHeader('Cache-Control','private, max-age=300');
-      const asset=await fs.readFile(path.join(root,relative));
-      if(type==='video/mp4'){
-        res.setHeader('Accept-Ranges','bytes');
-        if(req.headers.range){
-          const part=slice(req.headers.range,asset.length);
-          if(!part){res.setHeader('Content-Range','bytes */'+asset.length);return send(416)}
-          const [start,end]=part;
-          res.setHeader('Content-Range','bytes '+start+'-'+end+'/'+asset.length);
-          return send(206,asset.subarray(start,end+1),type)
-        }
-      }
-      return send(200,asset,type);
+      return send(200,await fs.readFile(path.join(root,relative)),type);
     }catch(err){
       if(res.headersSent){if(!res.destroyed)res.destroy();return}
       if(req.url.startsWith('/api/tags/')){

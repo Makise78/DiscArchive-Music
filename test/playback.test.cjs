@@ -61,22 +61,3 @@ test('play mode survives a server restart independently of music settings and in
   await run(async(_,read)=>assert.equal(await read(),'shuffle'));
   assert.deepEqual(await fs.readdir(dir),['library-playback.json'])
 });
-
-test('the three built-in backgrounds serve playable byte ranges without a library scan',async t=>{
-  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'disc-bg-'));
-  const player=createPlayer(dir,{configFile:path.join(dir,'library.json')});
-  t.after(async()=>{player.server.close();player.server.closeAllConnections();await fs.rm(dir,{recursive:true,force:true})});
-  const {address}=await player.start();
-  for(const id of ['aurora','snow','stars']){
-    const file=address+'assets/sky-'+id;
-    const preview=await fetch(file+'.webp',{method:'HEAD'});
-    assert.equal(preview.headers.get('content-type'),'image/webp');
-    const res=await fetch(file+'.mp4',{headers:{Range:'bytes=0-11'}});
-    assert.equal(res.status,206);
-    assert.equal(res.headers.get('content-type'),'video/mp4');
-    assert.match(res.headers.get('content-range'),/^bytes 0-11\/\d+$/);
-    assert.equal(Buffer.from(await res.arrayBuffer()).toString('ascii',4,8),'ftyp');
-    const missing=await fetch(file+'.mp4',{headers:{Range:'bytes=999999999-'}});
-    assert.equal(missing.status,416)
-  }
-});

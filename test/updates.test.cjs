@@ -37,39 +37,37 @@ test('release must be signed, valid and match the selected package',()=>{
   assert.throws(()=>verifyManifest(release('1.8.0',{Setup:{...asset,size:-1}}),'Setup',publicKey));
   assert.throws(()=>verifyManifest(release('foo'),'Setup',publicKey))
 });
-test('close behavior and automatic check preferences persist independently',async t=>{
+test('offline history matches this build and its release notes',async()=>{
+  const {versions}=await import('../site/assets/versions.js');
+  const {version}=require('../package.json');
+  const notes=fs.readFileSync(path.join(__dirname,'../tools/release-notes.txt'),'utf8').trim().replaceAll('\r\n','\n');
+  assert.deepEqual(versions[0],[version,notes]);
+  assert.equal(versions.at(-1)[0],'1.0.0');
+  for(let i=1;i<versions.length;i++){
+    assert(newer(versions[i-1][0],versions[i][0]));
+    assert(versions[i][1].trim())
+  }
+});
+test('automatic checks persist and obsolete settings are ignored',async t=>{
   const {client,opts}=fixture(t);
-  assert.deepEqual(preferences(null),{closeToTray:false,autoCheck:true,backgroundEnabled:false,background:'aurora'});
-  client.set('closeToTray',true);client.set('autoCheck',false);
+  assert.deepEqual(preferences(null),{autoCheck:true});
+  const legacy={autoCheck:false,closeToTray:true,backgroundEnabled:true,background:'snow'};
+  fs.writeFileSync(path.join(opts.folder,'preferences.json'),JSON.stringify(legacy));
+  const restored=createUpdater(opts);
+  assert.equal(restored.state.autoCheck,false);
+  for(const field of ['closeToTray','backgroundEnabled','background']){
+    assert(!Object.hasOwn(restored.state,field));
+    assert.throws(()=>restored.set(field,legacy[field]))
+  }
+  await restored.stop();
+  client.set('autoCheck',false);
   assert.throws(()=>client.set('autoCheck','yes'));
   assert.throws(()=>client.set('url',true));
   const next=createUpdater(opts);
-  assert.equal(next.state.closeToTray,true);assert.equal(next.state.autoCheck,false);
+  assert.equal(next.state.autoCheck,false);
   await next.check(true);assert.equal(next.state.phase,'idle');
   await next.check();assert.equal(next.state.phase,'available');
   await client.stop();await next.stop()
-});
-test('appearance is opt-in, exclusive and remembered independently of update settings',async t=>{
-  const {client,opts}=fixture(t);
-  assert.deepEqual(preferences({autoCheck:false,closeToTray:true}),{
-    closeToTray:true,autoCheck:false,background:'aurora',backgroundEnabled:false
-  });
-  assert.equal(preferences({background:'other'}).background,'aurora');
-  assert.throws(()=>client.set('background','combined'));
-  assert.throws(()=>client.set('backgroundEnabled',1));
-  for(const style of ['aurora','snow','stars']){
-    client.set('background',style);
-    assert.equal(client.state.background,style);
-    assert.equal(client.state.backgroundEnabled,true);
-  }
-  client.set('backgroundEnabled',false);
-  client.set('autoCheck',false);
-  const restored=createUpdater(opts);
-  assert.equal(restored.state.backgroundEnabled,false);
-  restored.set('backgroundEnabled',true);
-  assert.equal(restored.state.background,'stars');
-  assert.equal(restored.state.autoCheck,false);
-  await client.stop();await restored.stop()
 });
 for(const kind of ['Setup','Portable'])test(kind+' checks first, downloads only on request, hands off verified files',async t=>{
   const {client,urls,notices,opts,events}=fixture(t,{portable:kind==='Portable'});

@@ -8,35 +8,32 @@
 
 [![Wave 视图中沿波浪排列的 3D 唱片盒和底部播放控件](docs/screenshots/wave.png)](docs/screenshots/wave.png)
 
-## 下载 v1.8.1
+## 下载 v1.8.0
 
 | Windows x64 | 使用方式 |
 | --- | --- |
-| [免安装版 · Portable](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.8.1/DiscArchive-Music-1.8.1-Portable-x64.exe) | 双击运行，首次启动需要等待解压 |
-| [安装版 · Setup](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.8.1/DiscArchive-Music-1.8.1-Setup-x64.exe) | 可选安装路径，创建桌面和开始菜单快捷方式 |
+| [免安装版 · Portable](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.8.0/DiscArchive-Music-1.8.0-Portable-x64.exe) | 双击运行，首次启动需要等待解压 |
+| [安装版 · Setup](https://github.com/Makise78/DiscArchive-Music/releases/download/v1.8.0/DiscArchive-Music-1.8.0-Setup-x64.exe) | 可选安装路径，创建桌面和开始菜单快捷方式 |
 
-两个版本均内置播放器和标签编辑组件，无需安装 Node.js。文件校验值见 [v1.8.1 发行页](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.8.1)。
+两个版本均内置播放器和标签编辑组件，无需安装 Node.js。文件校验值见 [v1.8.0 发行页](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.8.0)。
 
-**从旧版升级**　v1.6.1 及更早版本需要手动下载一次。v1.7.0 及之后的用户可在右上角「设置 → 版本与更新」检查和下载新版。已开启自动检查的用户会在下次检查时收到提示。更新沿用原有曲库配置。
+**从旧版升级**　v1.7.0 可在「设置 → 版本与更新」获取新版。已使用早期 v1.8 系列的用户请退出播放器（包括系统托盘），手动下载本页的安装版或替换免安装版。自动更新仅接受更高版本，无法自动覆盖同版或降级。v1.6.1 及更早版本也需手动下载。更新沿用原有曲库配置。
 
 **安装权限**　安装版更新前会检查原安装目录。如果 Windows 提示需要管理员权限，请核对安装程序并确认。取消授权会停止更新，稍后可以重新打开播放器再试。
 
 **升级提示**　从 v1.6.1 起，保存标签会直接修改歌曲文件，不再自动备份。保存后无法在播放器中撤销。升级不会清理旧备份。
 
-首次打开时，点击右上角齿轮，进入「曲库目录 → 添加文件夹」，按需勾选「包含子文件夹」，再点击「保存并扫描」。以后添加或移除歌曲，点击顶栏的「扫描曲库」即可更新。
+## 窗口与更新
 
-## 设置与更新
+- **曲库目录**　点击搜索旁的「目录」，或在空曲库中点击「选择曲库目录」。添加文件夹，按需勾选「包含子文件夹」，再点击「保存并扫描」。以后添加或移除歌曲，点击顶栏的「扫描曲库」手动刷新。
+- **系统托盘**　点击右上角「－」左侧的按钮收起到托盘。单击托盘图标恢复，右键可控制播放或退出。点 × 直接退出。
+- **版本与更新**　点击 DISC™ 旁的版本号，查看当前版本和历史记录，或手动检查更新。默认启动时和每 12 小时检查一次，可在此关闭自动检查。发现新版后版本号上会出现红点，确认后才开始下载。校验通过后，可选择立即重启更新或退出时更新。
 
-- **常规**　点击窗口右上角的 × 默认退出播放器。选择「收起到系统托盘」可在后台继续播放，单击托盘图标恢复，右键可退出。
-- **曲库目录**　添加或移除音乐文件夹，设置是否扫描子文件夹。曲库仍由用户手动扫描。
-- **背景外观**　在「极光」「飘雪」「星光」中任选一种。默认关闭，重启后记住开关和样式。最小化或收起到托盘时暂停背景动画。
-- **版本与更新**　默认在启动时和运行期间每 12 小时检查 GitHub 正式版。发现新版时齿轮会显示红点。确认后才下载，可选择立即重启更新或退出时更新。自动检查可在本页关闭。
-
-[![设置窗口中的动态背景选项](docs/screenshots/appearance.png)](docs/screenshots/appearance.png)
+[![左上角版本号打开的版本与更新窗口](docs/screenshots/versions.png)](docs/screenshots/versions.png)
 
 ## 界面预览
 
-以下唱片架、播放、曲库和标签截图取自 v1.6.1 的演示曲库。v1.7.0 已将目录入口移至设置。点击图片可放大查看。
+以下唱片架、播放、曲库和标签截图取自 v1.6.1 的演示曲库。点击图片可放大查看。
 
 | Shelf 唱片架 | 播放与逐行歌词 |
 | :---: | :---: |
@@ -65,8 +62,7 @@
 | [v1.6.0](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.6.0) | 单曲保存后停留在当前标签页。支持跨目录多选、整文件夹选择和全选搜索结果，可批量修改艺术家、专辑、专辑艺术家、年份或日期、流派、作曲及封面。写入前可核对清单，写入时显示进度，失败项可单独重试。 |
 | [v1.6.1](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.6.1) | 单曲和批量编辑均直接写入原文件，取消自动备份和整首歌的临时副本。写入前核对文件，写入后回读标签并关闭文件。标签组件直接加载随附依赖，减少每次编辑时的磁盘写入。 |
 | [v1.7.0](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.7.0) | 新增设置窗口，集中管理关闭行为、曲库目录和版本更新。支持收起到系统托盘、自动或手动检查新版本、后台下载、签名与文件校验、立即或退出时更新。 |
-| [v1.8.0](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.8.0) | 新增三款可独立选择的动态背景。「自动检查更新」开关移至「版本与更新」。 |
-| [v1.8.1](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.8.1) | 修复仅为当前用户安装、但原目录需要管理员权限时在线更新可能失败的问题。授权检查在移除旧版前进行。 |
+| [v1.8.0](https://github.com/Makise78/DiscArchive-Music/releases/tag/v1.8.0) | 精简顶栏，取消设置窗口和动态背景，恢复目录与托盘按钮。点击版本号可查看历史记录和检查更新，新版用红点提示。安装前检查目录权限，需要时请求管理员授权。 |
 
 **批量编辑提示**　可以从当前歌曲带入艺术家、专辑和封面。只写入勾选的字段和选定的新封面，每首歌的标题、音轨号和歌词都会保留。保存前请核对歌曲和字段清单。
 
@@ -90,7 +86,7 @@ npm start
 | `npm run dist` | 生成 Windows x64 安装版和免安装版，输出到 `dist/` |
 | `npm run update:manifest` | 仅供发布者使用，读取本地签名密钥并为两个已构建的 EXE 生成 `dist/disc-update.json` |
 
-打包时会使用 Windows 的 .NET Framework 4.x 编译器，将 `desktop/DiscUpdate.cs` 构建为随播放器分发的更新程序。每次发布前更新 `tools/release-notes.txt`，构建并签署清单。将两个 EXE 和 `disc-update.json` 一起上传到对应版本的 GitHub Release，再设为最新版。客户端用内置公钥验证清单签名，下载后比对 SHA-256。签名私钥不随源码或程序分发。
+打包时会使用 Windows 的 .NET Framework 4.x 编译器，将 `desktop/DiscUpdate.cs` 构建为随播放器分发的更新程序。每次发布前同步更新 `site/assets/versions.js` 中的版本记录和 `tools/release-notes.txt`，构建并签署清单。将两个 EXE 和 `disc-update.json` 一起上传到对应版本的 GitHub Release，再设为最新版。客户端用内置公钥验证清单签名，下载后比对 SHA-256。签名私钥不随源码或程序分发。
 
 仓库包含启动所需的前端资源和 Windows 标签组件 `tagger/DiscTags.exe` 及其依赖目录 `tagger/_internal`。组件源代码和重新构建方法见 [标签组件说明](tagger/README.md)。当前 EXE 未配置 Windows 代码签名。
 
