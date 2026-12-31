@@ -6,6 +6,9 @@ OutFile "${OUTPUT}"
 !include FileFunc.nsh
 !define APP_EXECUTABLE_FILENAME "DiscArchive Music.exe"
 !include "${SOURCE}"
+!ifdef CHECK_SETUP_MANIFEST
+  !insertmacro customHeader
+!endif
 Var installMode
 Var hasPerMachineInstallation
 Var hasPerUserInstallation
